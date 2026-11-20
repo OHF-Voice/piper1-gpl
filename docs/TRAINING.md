@@ -1,6 +1,6 @@
 # 🏋️ Training
 
-Code for training new voices is included in `src/piper/train` and can be run with `python3 -m piper.train fit`.
+Code for training new voices is included in `src/piper_tts/train` and can be run with `python3 -m piper_tts.train fit`.
 This uses [PyTorch Lightning][lighting] and the `LightningCLI`.
 
 You will need the following system packages installed (`apt-get`):
@@ -46,7 +46,7 @@ The other column(s) will depend on the [training settings](#settings). By defaul
 Run the training script:
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   --data.voice_name "<name of voice>" \
   --data.csv_path /path/to/metadata.csv \
   --data.audio_dir /path/to/audio/ \
@@ -74,7 +74,7 @@ Using `--model.warmstart_ckpt` is recommended since it will speed up training a 
 
 To resume one of your own runs, pass its checkpoint as `--ckpt_path` instead. This restores the epoch counter, optimizer and learning rate schedule, and the checkpoint's model hyperparameters override any `--model.*` flags.
 
-Run `python3 -m piper.train fit --help` for many more options.
+Run `python3 -m piper_tts.train fit --help` for many more options.
 
 ## Settings
 
@@ -119,13 +119,13 @@ Some languages have no usable espeak-ng voice but a regular enough spelling for 
 | `tn` | Setswana  | `š`, `tš` and optional `ê`/`ô`; espeak-ng's `tn` voice is broken (`tlh` → `K`) |
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   --data.phoneme_type rules \
   --data.espeak_voice xh \
   ...
 ```
 
-The tables live in `src/piper/rules/` (see `piper/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
+The tables live in `src/piper_tts/rules/` (see `piper_tts/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
 
 ### Custom Phonemes
 
@@ -175,7 +175,7 @@ from `--trainer.max_epochs` so that the learning rate ends the run at
 `--model.lr_final_ratio` (default `0.05`) of where it started:
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   ... \
   --trainer.max_epochs 100   # lr_decay becomes 0.05 ** (1/100) = 0.9705
 ```
@@ -353,7 +353,7 @@ near that tail. On a corpus with p50 7 s and a tail to 20 s this measures at
 ~61% of each batch being padding.
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   ... \
   --data.length_bucketing true
 ```
@@ -412,7 +412,7 @@ other inference settings) with the same predictor:
 import librosa
 import torch
 
-from piper.train.vits.mos import MosPredictor
+from piper_tts.train.vits.mos import MosPredictor
 
 predictor = MosPredictor()
 audio, sample_rate = librosa.load("sample.wav", sr=None, mono=True)
@@ -424,7 +424,7 @@ print(predictor.score(torch.from_numpy(audio), sample_rate))
 When your model is finished training, export it to onnx with:
 
 ``` sh
-python3 -m piper.train.export_onnx \
+python3 -m piper_tts.train.export_onnx \
   --checkpoint /path/to/checkpoint.ckpt \
   --output-file /path/to/model.onnx
 ```
@@ -441,7 +441,7 @@ The config written during training includes `phoneme_counts`: how many times eac
 To add counts to the config of a voice trained before they were written automatically, point the script at the voice's training CSV and cache directory:
 
 ``` sh
-python3 -m piper.train.phoneme_counts \
+python3 -m piper_tts.train.phoneme_counts \
   --config /path/to/en_US-lessac-medium.onnx.json \
   --csv /path/to/dataset/metadata.csv \
   --cache-dir /path/to/cache

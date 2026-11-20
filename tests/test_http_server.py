@@ -13,10 +13,10 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from piper import PiperVoice
+from piper_tts import PiperVoice
 
 http_server = pytest.importorskip(
-    "piper.http_server", reason="Flask (the http extra) is not installed"
+    "piper_tts.http_server", reason="Flask (the http extra) is not installed"
 )
 
 _TESTS_DIR = Path(__file__).parent
@@ -25,7 +25,9 @@ _TEST_VOICE = _TESTS_DIR / "test_voice.onnx"
 
 def test_synthesize_returns_wav_content_type(monkeypatch: pytest.MonkeyPatch) -> None:
     """Declare the synthesized WAV as audio in the HTTP response."""
-    monkeypatch.setattr(sys, "argv", ["piper.http_server", "--model", str(_TEST_VOICE)])
+    monkeypatch.setattr(
+        sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
+    )
     with patch.object(http_server.Flask, "run", autospec=True) as run:
         http_server.main()
 
@@ -38,7 +40,9 @@ def test_synthesize_returns_wav_content_type(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
     """Report that the server is up without synthesizing anything."""
-    monkeypatch.setattr(sys, "argv", ["piper.http_server", "--model", str(_TEST_VOICE)])
+    monkeypatch.setattr(
+        sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
+    )
     with patch.object(http_server.Flask, "run", autospec=True) as run:
         http_server.main()
 
@@ -61,7 +65,7 @@ def test_sentence_silence(
         sys,
         "argv",
         [
-            "piper.http_server",
+            "piper_tts.http_server",
             "--model",
             str(_TEST_VOICE),
             "--sentence-silence",
@@ -128,7 +132,7 @@ def test_sentence_silence_request(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         sys,
         "argv",
-        ["piper.http_server", "-m", str(_TEST_VOICE), "--sentence-silence", "0.1"],
+        ["piper_tts.http_server", "-m", str(_TEST_VOICE), "--sentence-silence", "0.1"],
     )
     with patch.object(http_server.Flask, "run", autospec=True) as run:
         http_server.main()
@@ -173,7 +177,7 @@ def test_voice_alignments(
     onnx = pytest.importorskip("onnx")
     from flask import Flask
 
-    from piper.http_server import main
+    from piper_tts.http_server import main
 
     # Add a duration tensor to the silence-generating test voice. One text
     # phoneme produces five ids: BOS, PAD, 'a', PAD, EOS.
@@ -201,7 +205,7 @@ def test_voice_alignments(
         sys,
         "argv",
         [
-            "piper.http_server",
+            "piper_tts.http_server",
             "-m",
             str(tmp_path / "default.onnx"),
             "--data-dir",
@@ -246,7 +250,7 @@ def test_extra_models_dir(
         voices.append(load(*args, **kwargs))
         return voices[-1]
 
-    argv = ["piper.http_server", "-m", "default", "--data-dir", str(tmp_path)]
+    argv = ["piper_tts.http_server", "-m", "default", "--data-dir", str(tmp_path)]
     if extra_models_dir:
         argv += ["--extra-models-dir", str(tmp_path / extra_models_dir)]
 

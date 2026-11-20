@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-dataset_module = pytest.importorskip("piper.train.vits.dataset")
-utils_module = pytest.importorskip("piper.train.vits.utils")
+dataset_module = pytest.importorskip("piper_tts.train.vits.dataset")
+utils_module = pytest.importorskip("piper_tts.train.vits.utils")
 
 CACHE_SUFFIXES = ("phonemes.pt", "audio.pt", "spec.pt")
 
