@@ -14,6 +14,7 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
 #endif
 
 #ifdef __APPLE__
@@ -44,7 +45,7 @@ auto main(int argc, char *argv[]) -> int {
 
     // Get the path to the piper executable so we can locate espeak-ng-data,
     // etc. next to it.
-#ifdef _MSC_VER
+#if defined(_MSC_VER) || defined(__MINGW32__) 
     auto exePath = []() -> filesystem::path {
       wchar_t moduleFileName[MAX_PATH] = {0};
       GetModuleFileNameW(nullptr, moduleFileName, std::size(moduleFileName));
