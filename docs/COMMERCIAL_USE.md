@@ -99,6 +99,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `et_EE-news-medium` | CC BY | 4 speakers |
 | `eu_ES-maider-medium` | CC BY 4.0 | Synthetic recordings ([see below](#synthetic-recordings)) |
 | `fr_FR-siwis-medium` | CC BY 4.0 | |
+| `fr_FR-upmc-medium` | CC BY-SA 4.0 | 2 speakers |
 | `gu_IN-google-medium` | CC BY-SA 4.0 | 35 speakers |
 | `hu_HU-anna-medium` | CC0 | |
 | `hu_HU-berta-medium` | CC0 | |
