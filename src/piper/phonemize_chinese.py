@@ -253,6 +253,8 @@ class ChinesePhonemizer:
         return all_phonemes
 
     def _numbers_to_words(self, text: str) -> str:
+        text = text.replace("−", "-")
+
         # TODO: dates/times/ordinals
 
         # 1) Temperatures: -7°C → 零下七度; 7.5°C → 七点五度
