@@ -6,9 +6,12 @@ import shutil
 import sys
 import wave
 from pathlib import Path
+from types import SimpleNamespace
+from typing import BinaryIO, Literal, Union
 
 import pytest
 
+from piper import __main__ as piper_main
 from piper.__main__ import main
 
 _TESTS_DIR = Path(__file__).parent
@@ -55,3 +58,34 @@ def test_custom_config(
     with wave.open(str(output_path), "rb") as wav_input:
         assert wav_input.getframerate() == 16000
         assert wav_input.getnframes() > 0
+
+
+def test_stdout_wav_without_reopening_temporary_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    """Write a complete WAV to stdout without reopening the temporary file."""
+    model_path = tmp_path / "voice.onnx"
+    model_path.touch()
+    samples = b"\x00\x00\x01\x00"
+    voice = SimpleNamespace(
+        config=SimpleNamespace(sample_rate=16000),
+        synthesize=lambda *_: [SimpleNamespace(audio_int16_bytes=samples)],
+    )
+
+    def open_wav(file: Union[str, BinaryIO], mode: Literal["wb"]) -> wave.Wave_write:
+        if isinstance(file, str):
+            raise PermissionError("Windows cannot reopen the temporary file by name")
+        return wave.open(file, mode)
+
+    monkeypatch.setattr(piper_main.PiperVoice, "load", lambda *_args, **_kwargs: voice)
+    monkeypatch.setattr(piper_main, "wave", SimpleNamespace(open=open_wav))
+    monkeypatch.setattr(sys, "argv", ["piper", "-m", str(model_path), "-f", "-"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a"))
+
+    main()
+
+    with wave.open(io.BytesIO(capsysbinary.readouterr().out), "rb") as wav_input:
+        assert wav_input.getparams()[:4] == (1, 2, 16000, 2)
+        assert wav_input.readframes(2) == samples

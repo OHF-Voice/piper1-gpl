@@ -219,7 +219,7 @@ def main() -> None:
         if args.output_file == "-":
             # Write WAV file to stdout
             with tempfile.NamedTemporaryFile("wb+", suffix=".wav") as temp_wav_file:
-                wav_file = wave.open(temp_wav_file.name, "wb")
+                wav_file = wave.open(temp_wav_file, "wb")
                 with wav_file:
                     lines_to_wav()
 
