@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Phonemize Kyrgyz and Uzbek consonants as IPA
+    - espeak-ng's Kyrgyz phoneme table printed `tS dZ S N X` as literal ASCII instead of `tʃ dʒ ʃ ŋ χ`, and Uzbek inherits its `tS` for "ch"
+    - Piper's phoneme map has no `S`, so Uzbek "ch" reached a voice as a plain `t`
+    - The bundled espeak-ng is patched at build time until the upstream fix (espeak-ng/espeak-ng#2727) is in the pinned commit
+
 - Write a valid, empty WAV file when the text has nothing to speak
     - `PiperVoice.synthesize_wav`, the `piper` command and `/synthesize` in `piper.http_server` set the WAV format from the first audio chunk, so empty input left the format unset and closing the file raised `wave.Error: # channels not specified`
     - The format now comes from the voice config before synthesis starts
