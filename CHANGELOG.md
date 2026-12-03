@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix the Docker build
+    - `.dockerignore` let only a few of the package's files through, so building the image failed with `package directory 'src/piper/hebrew' does not exist`, as it did in 1.8.0; the whole package now goes into the build, without local build output
+    - `--build-arg lang=zh` (or `zh,ja,th`) installs extra languages; the image always has the `http` extra
+
 - Build with scikit-build older than 1.0
     - scikit-build 1.0.0 (2026-12-02) builds wheels without `espeak-ng-data` (0 of its 373 files) and fails editable installs (`pip install -e .`) with `setuptools editable installs require editable.mode = 'inplace'`
     - `pyproject.toml` now requires `scikit-build<1` to build Piper
