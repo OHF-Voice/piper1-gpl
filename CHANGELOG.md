@@ -49,6 +49,7 @@
 - Fix `/synthesize` accepting a speaker id one past the last speaker
     - The bounds check was `speaker_id > num_speakers`, so an id equal to `num_speakers` passed through to onnxruntime; negative ids were not checked at all
     - Out-of-range ids now fall back to speaker 0 with a warning, and a `speaker_id` sent as a string is accepted
+- Send `Content-Type: audio/wav` from `/synthesize` in `piper.http_server`, instead of `text/html`
 - Stop warning that speaker `None` was not found
     - Every request to a multi-speaker voice that did not name a speaker logged a "Speaker not found" warning before falling back to the default speaker, which is the documented behavior, not a problem; the warning is now logged only when a `speaker` name was actually given and did not match
 
@@ -75,6 +76,12 @@
 - Fix the installed `libpiper` CLI on Windows
     - The CLI was installed to `bin` but `piper.dll` and the bundled onnxruntime DLLs to `lib`, so it failed to start outside the build tree (`0xC0000135`); it also looked for the espeak-ng data beside the executable, where the install never put it
     - The runtime DLLs and a copy of the espeak-ng data now go beside the CLI; import libraries stay in `lib` and the data stays in `share` for API callers
+- Use the `libpiper` CLI's `--espeak_data` without looking up the executable's own path
+    - The lookup is only needed to find `espeak-ng-data` beside the executable, and it failed on systems without `/proc/self/exe`, such as QNX, even when `--espeak_data` was given; QNX now reads `/proc/self/exefile`
+    - MinGW builds include `windows.h` and use `GetModuleFileNameW` like MSVC builds, instead of failing to compile or falling back to `/proc/self/exe`
+- Write the real sizes into WAV files from the `libpiper` CLI
+    - Every WAV file had the open-ended stream header (about 2 GB of data); files written with `-f` or to an output directory now get the actual RIFF and data sizes, while stdout keeps the stream header
+    - Synthesis, write and close errors are reported instead of ignored
 - Download `libpiper`'s onnxruntime from Microsoft's NuGet package
     - The release archives `libpiper` downloaded from `github.com/microsoft/onnxruntime` started returning 404 on 2026-11-19, along with the repository itself, so `libpiper` no longer configured on any platform
     - `Microsoft.ML.OnnxRuntime` on nuget.org carries the same 1.22.0 build (the Linux x64 library is byte-identical) for Linux x64/aarch64, macOS x86_64/arm64 and Windows x64, with the headers; the build lays it out like the release archives, under the file names the libraries' install names and sonames refer to
@@ -92,6 +99,8 @@
 - Split `[[ raw phonemes ]]` the same way as espeak-ng output
     - Raw phoneme blocks were split into codepoints as typed, so input that looked right did not match what espeak voices were trained on: the ligature `ʤ` has no id and was silently dropped ("stonehenge" became "stone hen"), ASCII `g` and `'` map to ids the model never learned, and neither NFD decomposition nor vowel-cluster merging was applied
     - Raw blocks are now NFD-normalized, ligatures and ASCII lookalikes are replaced with the symbols espeak-ng writes, and vowel clusters are merged
+- Keep phoneme alignments when a phoneme is missing from the voice's id map
+    - `phonemes_to_ids` skips such a phoneme with a warning, but the alignment code still expected its ids, so one unmapped phoneme set `phoneme_alignments` to `None` for the whole sentence
 - Fix a use-after-free when more than one espeak-ng phonemizer is created
     - Every `EspeakPhonemizer()` called `espeak_Initialize()` again, which frees and reloads the phoneme tables while the current voice still points into the old ones, so the next phonemization read freed memory; whether that crashed depended on memory layout
     - espeak-ng is now initialized once per data directory, and switching directories terminates it first
@@ -100,6 +109,8 @@
     - ffplay now gets no channel option: raw PCM input is mono by default in every ffmpeg version, and Piper's audio is mono
 - Fix `piper -f -` writing a truncated or empty WAV file to stdout
     - The temporary WAV file was copied to stdout before its writer was closed, so whatever was still buffered was lost and the header kept stale sizes; short single-sentence outputs could come out empty
+- Fix `piper -f -` on Windows
+    - The WAV writer reopened the temporary file by name, which Windows doesn't allow while it is open, so writing to stdout failed with `PermissionError`; the writer now uses the open file
 - Add `requests` to the `th` extra
     - tltk imports `requests` when the package is imported but does not declare it, so a clean `pip install piper-tts[th]` failed at import time
 - Include `CMakeLists.txt` and `espeakbridge.c` in the source distribution
@@ -161,6 +172,7 @@
 - Document voice licensing and commercial use
     - `docs/LICENSING.md` explains how to read a voice's model card and follow its fine-tuning chain, why lessac-derived voices are restricted, and the two bases (rdh and hifi_tts_92) that voices are now retrained from
     - `docs/COMMERCIAL_USE.md` lists the voices whose whole training chain uses recordings licensed for commercial use, what each license asks of you, and which voices are left out and why
+- Docs: list the older voices that drop nasal vowels (U+0303) in `docs/VOICES.md`, add `git`, `python3-dev` and `python3-venv` to the build requirements, quote pip extras for zsh, and describe the CLI's output options in `--help`
 
 ## 1.8.0
 
