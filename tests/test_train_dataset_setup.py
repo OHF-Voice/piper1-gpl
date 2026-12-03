@@ -1,4 +1,4 @@
-"""VitsDataModule.setup() skips utterances whose cached tensors are missing."""
+"""Tests for preparing and loading a VITS training dataset."""
 
 import logging
 import types
@@ -11,7 +11,7 @@ utils_module = pytest.importorskip("piper.train.vits.utils")
 CACHE_SUFFIXES = ("phonemes.pt", "audio.pt", "spec.pt")
 
 
-def _data_module(tmp_path, rows):
+def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None):
     audio_dir = tmp_path / "wavs"
     audio_dir.mkdir()
     lines = []
@@ -26,13 +26,14 @@ def _data_module(tmp_path, rows):
     data = dataset_module.VitsDataModule(
         csv_path=csv_path,
         cache_dir=cache_dir,
-        espeak_voice="en-us",
+        espeak_voice=espeak_voice,
         config_path=tmp_path / "config.json",
         voice_name="test",
         audio_dir=audio_dir,
         batch_size=1,
         validation_split=0.0,
         num_test_examples=0,
+        phoneme_type=phoneme_type,
     )
     data.piper_config = types.SimpleNamespace(speaker_id_map={})
     return data
@@ -46,6 +47,22 @@ def _write_cache(data, row_number, text, suffixes=CACHE_SUFFIXES):
 
 def _dataset_size(data) -> int:
     return len(data.train_dataset) + len(data.val_dataset) + len(data.test_dataset)
+
+
+def test_prepare_data_keeps_lithuanian_vocative_phonemes(tmp_path, monkeypatch):
+    text = "Labas, mama."
+    data = _data_module(
+        tmp_path, [("utt1", text)], espeak_voice="lt", phoneme_type="lithuanian"
+    )
+    # Audio is already cached; only the training phoneme cache needs rebuilding.
+    _write_cache(data, 1, text, ("audio.pt", "spec.pt"))
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    data.prepare_data()
+
+    cache_id = utils_module.get_cache_id(1, text)
+    phonemes = (data.cache_dir / f"{cache_id}.phonemes.txt").read_text("utf-8")
+    assert "ˈmaːːma" in phonemes
 
 
 @pytest.mark.parametrize(
