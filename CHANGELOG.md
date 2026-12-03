@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add `-V`/`--version` to the `piper` command
+    - Prints `piper <version>` from the installed `piper-tts` package metadata, or `piper unknown` when Piper runs from a source tree without it
+
 - Put the `--sentence-silence` pause of the `piper` command between lines of input too
     - The silence was written before every sentence but the first of each line, so `This is a test.` and `This is another.` on two lines ran together in one WAV file, raw output or playback, while the same text on one line had the pause
     - Every sentence but the last now gets the silence, as the CLI docs say; `--output-dir` still writes one file per line

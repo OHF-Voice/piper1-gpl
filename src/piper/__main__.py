@@ -8,6 +8,7 @@ import tempfile
 import time
 import wave
 from collections.abc import Iterable
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from pathvalidate import sanitize_filename
@@ -19,9 +20,20 @@ _FILE = Path(__file__)
 _LOGGER = logging.getLogger(_FILE.stem)
 
 
+def _get_version() -> str:
+    """Get the version of the installed piper-tts package."""
+    try:
+        return version("piper-tts")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def main() -> None:
     """Run piper text-to-speech engine."""
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "-V", "--version", action="version", version=f"piper {_get_version()}"
+    )
     parser.add_argument("-m", "--model", required=True, help="Path to Onnx model file")
     parser.add_argument("-c", "--config", help="Path to model config file")
     parser.add_argument(

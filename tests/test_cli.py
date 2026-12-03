@@ -89,3 +89,38 @@ def test_stdout_wav_without_reopening_temporary_file(
     with wave.open(io.BytesIO(capsysbinary.readouterr().out), "rb") as wav_input:
         assert wav_input.getparams()[:4] == (1, 2, 16000, 2)
         assert wav_input.readframes(2) == samples
+
+
+@pytest.mark.parametrize("version_flag", ["-V", "--version"])
+def test_version(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    version_flag: str,
+) -> None:
+    """Print the installed package version and exit, without a model."""
+    monkeypatch.setattr(piper_main, "version", lambda _name: "1.2.3")
+    monkeypatch.setattr(sys, "argv", ["piper", version_flag])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "piper 1.2.3\n"
+
+
+def test_version_not_installed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Print an unknown version when piper-tts has no package metadata."""
+
+    def version(name: str) -> str:
+        raise piper_main.PackageNotFoundError(name)
+
+    monkeypatch.setattr(piper_main, "version", version)
+    monkeypatch.setattr(sys, "argv", ["piper", "--version"])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "piper unknown\n"
