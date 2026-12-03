@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -48,7 +48,7 @@ auto main(int argc, char *argv[]) -> int {
     // etc. next to it.
     if (!runConfig.eSpeakDataPath) {
       const auto exePath = []() -> filesystem::path {
-#ifdef _MSC_VER
+#ifdef _WIN32
         wchar_t moduleFileName[MAX_PATH] = {0};
         GetModuleFileNameW(nullptr, moduleFileName, std::size(moduleFileName));
         return {moduleFileName};
