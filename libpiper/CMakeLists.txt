@@ -61,6 +61,20 @@ foreach(header unistd endian getopt)
         file(WRITE "${path}" "${content}")
     endif()
 endforeach()
+
+# espeak-ng's Kyrgyz phoneme table gives five consonants an `ipa` line that
+# repeats the ASCII mnemonic (tS dZ S N X), so they come out as literal letters
+# instead of IPA. Uzbek imports ky/tS for "ch", so uz emitted `tS`; Piper's
+# phoneme map has no `S`, so "ch" reached training as a bare `t`. Without those
+# lines espeak-ng derives tʃ dʒ ʃ ŋ χ from the mnemonic, as it does for every
+# other language. Upstream fix: espeak-ng/espeak-ng#2727. Drop this once the
+# pinned commit includes it.
+set(path "${ESPEAKNG_SOURCE_DIR}/phsource/ph_kyrgyz")
+file(READ "${path}" content)
+foreach(mnemonic tS dZ S N X)
+    string(REPLACE "\n  ipa ${mnemonic}\n" "\n" content "${content}")
+endforeach()
+file(WRITE "${path}" "${content}")
 ]=])
 
 ExternalProject_Add(espeak_ng_external
