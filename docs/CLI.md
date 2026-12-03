@@ -24,7 +24,9 @@ python -m venv $piperEnv
 & "$piperEnv\Scripts\python.exe" -m pip install piper-tts
 ```
 
-Use that environment's `python.exe` for the commands below.
+Use that environment's `python.exe` for the commands below. For Piper 1.8.0,
+use `-m piper` and `-m piper.download_voices` in place of `-m piper_tts` and
+`-m piper_tts.download_voices`.
 
 ## Downloading Voices
 
