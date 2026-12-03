@@ -3,11 +3,15 @@ name: Build libpiper
 
 on:
   workflow_dispatch:
+  # setup.py and the split script are outside libpiper/, but libpiper reads
+  # its version from setup.py, and the streaming tests split their test voice
+  # with src/piper_tts/split_voice_for_streaming.py.
   push:
     branches:
       - main
     paths:
       - 'libpiper/**'
+      - 'setup.py'
       - 'src/piper_tts/split_voice_for_streaming.py'
       - '.github/workflows/build-libpiper.yml'
   pull_request:
@@ -15,6 +19,7 @@ on:
       - main
     paths:
       - 'libpiper/**'
+      - 'setup.py'
       - 'src/piper_tts/split_voice_for_streaming.py'
       - '.github/workflows/build-libpiper.yml'
 
