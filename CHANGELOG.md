@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Add `sentence_silence` to `SynthesisConfig` for silence between sentences in the Python API (#112)
+    - `--sentence-silence` was only available on the command line and in `piper.http_server`, each with its own code; `PiperVoice.synthesize_wav` put the sentences right after each other
+    - `synthesize_wav`, the `piper` command and `piper.http_server` now all take the silence from `SynthesisConfig.sentence_silence`; `PiperVoice.synthesize` still yields one chunk per sentence without silence
+    - The silence is aligned to a `_` phoneme, so alignments from `synthesize_wav(..., include_alignments=True)` and the timeline of the web page add up to the audio
+    - `/synthesize` accepts `sentence_silence`, which falls back to `--sentence-silence`
+
+- Add a `GET /health` endpoint to `piper.http_server`
+    - Returns `{"status": "healthy"}`, so clients and container health checks can see that the server is up without requesting `/voices` (which reads every voice config in the data directories) or synthesizing text
+
+- Add `--extra-models-dir` to the `piper` command and `piper.http_server`
+    - Chinese voices look for the g2pW model in `g2pW/` under the current directory and download it there when it is missing, which fails where there is no network (such as a Nix build sandbox) and leaves a copy in every directory Piper runs from
+    - The flag sets `download_dir` of `PiperVoice.load`, so a prefetched model at `<DIR>/g2pW/g2pw.onnx` is used; without it, the current directory is used as before
+
+- Add `-V`/`--version` to the `piper` command
+    - Prints `piper <version>` from the installed `piper-tts` package metadata, or `piper unknown` when Piper runs from a source tree without it
+
+- Put the `--sentence-silence` pause of the `piper` command between lines of input too
+    - The silence was written before every sentence but the first of each line, so `This is a test.` and `This is another.` on two lines ran together in one WAV file, raw output or playback, while the same text on one line had the pause
+    - Every sentence but the last now gets the silence, as the CLI docs say; `--output-dir` still writes one file per line
+
 - Add a rule-table phonemizer for languages without a usable espeak-ng voice: isiXhosa (`xh`), Sesotho (`st`) and Setswana (`tn`)
     - `"phoneme_type": "rules"`, with `espeak.voice` naming the language; train with `--data.phoneme_type rules --data.espeak_voice xh`
     - One generic engine (`piper.phonemize_rules`) and one JSON table per language in `piper/rules/`: longest-match graphemes, context rules, an optional word lexicon, and tone diacritics written as the tone digits Thai and Chinese voices already use

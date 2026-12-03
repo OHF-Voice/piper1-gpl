@@ -164,3 +164,9 @@ class SynthesisConfig:
 
     volume: float = 1.0
     """Multiplier for audio samples (< 1 is quieter, > 1 is louder)."""
+
+    sentence_silence: float = 0.0
+    """Seconds of silence between sentences in PiperVoice.synthesize_wav.
+
+    PiperVoice.synthesize yields one chunk per sentence and adds no silence.
+    """
