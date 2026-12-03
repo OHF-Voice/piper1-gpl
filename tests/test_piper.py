@@ -257,6 +257,62 @@ def test_sentence_silence_even_byte_count(
     assert data_size == expected_bytes
 
 
+@pytest.mark.parametrize("output_arg", ["-f", "--output-raw", "play"])
+def test_sentence_silence_between_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output_arg: str
+) -> None:
+    """Silence goes after every sentence but the last, also across lines."""
+    from piper import __main__ as piper_main
+
+    output_path = tmp_path / "out.wav"
+    argv = ["piper", "-m", str(_TEST_VOICE), "--sentence-silence", "0.5"]
+    if output_arg == "-f":
+        argv += ["-f", str(output_path)]
+    elif output_arg == "--output-raw":
+        argv += [output_arg]
+
+    played = io.BytesIO()
+
+    class FakePlayer:
+        """Collects the audio that would go to ffplay."""
+
+        def __init__(self, sample_rate: int) -> None:
+            pass
+
+        @staticmethod
+        def is_available() -> bool:
+            return True
+
+        def __enter__(self) -> "FakePlayer":
+            return self
+
+        def __exit__(self, *args) -> None:
+            pass
+
+        def play(self, audio_bytes: bytes) -> None:
+            played.write(audio_bytes)
+
+    stdout = io.BytesIO()
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("This is a test.\nThis is another."))
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(stdout))
+    monkeypatch.setattr(piper_main, "AudioPlayer", FakePlayer)
+
+    piper_main.main()
+
+    if output_arg == "-f":
+        with wave.open(str(output_path), "rb") as wav_input:
+            num_samples = wav_input.getnframes()
+    elif output_arg == "--output-raw":
+        num_samples = len(stdout.getvalue()) // 2
+    else:
+        num_samples = len(played.getvalue()) // 2
+
+    # Two one-second sentences of the test voice with half a second between them
+    sample_rate = 22050
+    assert num_samples == (2 * sample_rate) + (sample_rate // 2)
+
+
 def test_ar_tashkeel() -> None:
     """Test Arabic diacritization."""
     voice = PiperVoice.load(_TEST_VOICE)
