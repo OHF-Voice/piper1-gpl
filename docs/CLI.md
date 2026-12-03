@@ -10,6 +10,22 @@ Install with:
 pip install piper-tts
 ```
 
+### Windows: eSpeak cannot find `phontab`
+
+The Piper 1.8.0 Windows wheel can fail to read its bundled eSpeak data if the
+installation path contains non-ASCII characters. If the error names a missing
+`phontab` under a build directory such as `D:/a/piper1-gpl/`, install Piper in a
+virtual environment whose full path uses only ASCII characters. In PowerShell,
+replace `C:\venvs\piper` with a writable path if needed:
+
+```powershell
+$piperEnv = 'C:\venvs\piper'
+python -m venv $piperEnv
+& "$piperEnv\Scripts\python.exe" -m pip install piper-tts
+```
+
+Use that environment's `python.exe` for the commands below.
+
 ## Downloading Voices
 
 List voices with:
