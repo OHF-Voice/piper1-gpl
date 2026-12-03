@@ -401,7 +401,7 @@ def test_output_dir_timestamps_are_unique(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Lines get their own files even when the clock does not move between them."""
-    from piper import __main__ as piper_main
+    from piper_tts import __main__ as piper_main
 
     # On Windows, time.monotonic_ns() ticks every ~16 ms, so short lines can
     # read the same value.
