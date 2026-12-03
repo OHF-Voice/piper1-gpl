@@ -35,6 +35,19 @@ def test_synthesize_returns_wav_content_type(monkeypatch: pytest.MonkeyPatch) ->
     assert response.mimetype == "audio/wav"
 
 
+def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Report that the server is up without synthesizing anything."""
+    monkeypatch.setattr(sys, "argv", ["piper.http_server", "--model", str(_TEST_VOICE)])
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    with run.call_args.args[0].test_client() as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "healthy"}
+
+
 @pytest.mark.parametrize("sentence_count", [2, 3])
 @pytest.mark.parametrize("sentence_silence", [0.0, 0.25, 0.30])
 def test_sentence_silence(

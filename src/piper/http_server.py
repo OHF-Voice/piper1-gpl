@@ -126,6 +126,15 @@ def main() -> None:
         """Web page for testing a voice in the browser."""
         return render_template("index.html")
 
+    @app.route("/health", methods=["GET"])
+    def app_health() -> Dict[str, Any]:
+        """Health check that does no work, so clients can poll it cheaply.
+
+        Outputs a JSON object with the format:
+        { "status": "healthy" }
+        """
+        return {"status": "healthy"}
+
     def voice_defaults(voice: PiperVoice) -> Dict[str, Any]:
         """Default synthesis settings for a voice.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a `GET /health` endpoint to `piper.http_server`
+    - Returns `{"status": "healthy"}`, so clients and container health checks can see that the server is up without requesting `/voices` (which reads every voice config in the data directories) or synthesizing text
+
 - Add `--extra-models-dir` to the `piper` command and `piper.http_server`
     - Chinese voices look for the g2pW model in `g2pW/` under the current directory and download it there when it is missing, which fails where there is no network (such as a Nix build sandbox) and leaves a copy in every directory Piper runs from
     - The flag sets `download_dir` of `PiperVoice.load`, so a prefetched model at `<DIR>/g2pW/g2pw.onnx` is used; without it, the current directory is used as before

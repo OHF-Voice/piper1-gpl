@@ -77,3 +77,10 @@ and, optionally, `force_redownload: true`. The response is the name used for the
 downloaded files. If the requested name is an alias for a renamed voice, the
 response contains its current name. Use that returned name as the `voice` field
 in subsequent `/synthesize` requests.
+
+Check that the server is up with `GET /health`, which returns `{"status": "healthy"}`
+without synthesizing anything or reading the data directories:
+
+``` sh
+curl localhost:5000/health
+```
