@@ -199,7 +199,21 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 * **Datasets whose uploader may not hold the rights.** `es_MX-ald-medium` is now
   fine-tuned from rdh, and its dataset is labeled Unlicense. But the recordings
   look like vlog audio, and the dataset does not say whether the uploader is
-  the speaker or has the speaker's permission.
+  the speaker or has the speaker's permission. `fa_IR-amir-medium`, also now
+  fine-tuned from rdh, is the same case: Datacula labels its dataset CC0 on its
+  site and Apache 2.0 on Hugging Face, but the recordings are Amir Sooakhsh's
+  voice from the Rokh podcast, and the dataset does not say that the podcast
+  or the speaker agreed to the release.
+* **Datasets that reserve all rights.** `en_GB-alan-medium` is now fine-tuned
+  from rdh, but its recordings come from the Mimic 3 `apope` voice, whose
+  license file reads "Copyright 2022 Mycroft AI, All Rights Reserved".
+* **Licenses that restrict your customers.** The IIT Madras Indic TTS license
+  covers `hi_IN-rohan-medium` and `ml_IN-arjun-medium` (both now fine-tuned
+  from rdh), as well as `ml_IN-meera-medium` and `te_IN-maya-medium`. It is
+  royalty-free and lets you own and sell what you build from the data, but
+  whoever you sell it to may not resell, sublicense or reverse-engineer it,
+  and you must keep IIT Madras's copyright notice. Because that limits what
+  your customers can do, these voices are not listed.
 * **Permissively licensed voices whose base is not documented.** Their own
   datasets allow commercial use, but their cards do not say whether they were
   trained from scratch. Ask the person who trained them:
