@@ -181,7 +181,8 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 
 ## Not on this list
 
-* **Everything fine-tuned from lessac or ryan.** That includes, through an
+* **Everything fine-tuned from lessac or ryan.** That includes
+  `en_US-libritts_r-medium` and `es_AR-daniela-high`, and, through an
   intermediate voice, `fa_IR-ganji` and `fa_IR-ganji_adabi` (from amir),
   `lt_LT-reginute1` and `lt_LT-ingute` (from irina), `sv_SE-lisa` (from
   the earlier talesyntese), and `de_DE-thorsten_emotional` (from the earlier thorsten).
@@ -217,10 +218,10 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 * **Permissively licensed voices whose base is not documented.** Their own
   datasets allow commercial use, but their cards do not say whether they were
   trained from scratch. Ask the person who trained them:
-  `cs_CZ-kasandra-medium`, `en_US-bryce-medium`, `es_AR-daniela-high`,
-  `es_MX-claude-high`, `lv_LV-aivars-medium`, `sl_SI-artur-medium`,
-  `te_IN-padmavathi-medium`, `te_IN-venkatesh-medium`, `uk_UA-mykyta-high`,
-  `uk_UA-oleksa-high` and `uk_UA-tetiana-high`.
+  `cs_CZ-kasandra-medium`, `en_US-bryce-medium`, `es_MX-claude-high`,
+  `lv_LV-aivars-medium`, `sl_SI-artur-medium`, `te_IN-padmavathi-medium`,
+  `te_IN-venkatesh-medium`, `uk_UA-mykyta-high`, `uk_UA-oleksa-high` and
+  `uk_UA-tetiana-high`.
 * **Voices whose card only says "See URL".** These have not been reviewed yet.
   Follow the link on the card and walk the chain yourself.
 
