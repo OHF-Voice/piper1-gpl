@@ -8,12 +8,14 @@ on:
       - main
     paths:
       - 'libpiper/**'
+      - 'src/piper_tts/split_voice_for_streaming.py'
       - '.github/workflows/build-libpiper.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'libpiper/**'
+      - 'src/piper_tts/split_voice_for_streaming.py'
       - '.github/workflows/build-libpiper.yml'
 
 defaults:
@@ -81,8 +83,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The streaming tests need the test voice split into an encoder and a
+      # decoder, which tests/CMakeLists.txt does at configure time with
+      # src/piper_tts/split_voice_for_streaming.py and the onnx package.
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+
+      - name: Install onnx
+        run: python -m pip install "onnx>=1,<2"
+
       - name: Configure
-        run: cmake -B build -DPIPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_INSTALL_PREFIX="$PWD/install"
+        run: cmake -B build -DPIPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_INSTALL_PREFIX="$PWD/install" -DPython3_EXECUTABLE="$PYTHON"
+        env:
+          PYTHON: ${{ steps.python.outputs.python-path }}
 
       - name: Build
         run: cmake --build build --config Release
