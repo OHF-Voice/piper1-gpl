@@ -145,6 +145,13 @@
 - Include `CMakeLists.txt` and `espeakbridge.c` in the source distribution
     - A wheel built from the sdist was pure Python, with no `espeakbridge` or espeak-ng data, so `EspeakPhonemizer` raised `ImportError` after an install that seemed to succeed
     - CI now builds a wheel from the sdist, installs it and runs the espeak-ng tests against it
+- Build with scikit-build older than 1.0
+    - scikit-build 1.0.0 (2026-12-02) builds wheels without `espeak-ng-data` (0 of its 373 files) and fails editable installs (`pip install -e .`) with `setuptools editable installs require editable.mode = 'inplace'`
+    - `pyproject.toml` now requires `scikit-build<1` to build Piper
+    - The `train` extra includes it too, for the `python3 setup.py build_ext --inplace` step in `docs/TRAINING.md`
+- Fix the Docker build
+    - `.dockerignore` let only a few of the package's files through, so building the image failed with `package directory 'src/piper/hebrew' does not exist`, as it did in 1.8.0; the whole package now goes into the build, without local build output
+    - `--build-arg lang=zh` (or `zh,ja,th`) installs extra languages; the image always has the `http` extra
 
 - Fix the training learning rate never decaying
     - `VitsModel` sets `automatic_optimization = False`, and under manual optimization Lightning does not step the schedulers returned by `configure_optimizers` — nothing else did either, so the learning rate stayed pinned at its initial value for the whole run
