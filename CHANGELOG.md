@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Build with scikit-build older than 1.0
+    - scikit-build 1.0.0 (2026-12-02) builds wheels without `espeak-ng-data` (0 of its 373 files) and fails editable installs (`pip install -e .`) with `setuptools editable installs require editable.mode = 'inplace'`
+    - `pyproject.toml` now requires `scikit-build<1` to build Piper
+    - The `train` extra includes it too, for the `python3 setup.py build_ext --inplace` step in `docs/TRAINING.md`
+
 - Add a rule-table phonemizer for languages without a usable espeak-ng voice: isiXhosa (`xh`), Sesotho (`st`) and Setswana (`tn`)
     - `"phoneme_type": "rules"`, with `espeak.voice` naming the language; train with `--data.phoneme_type rules --data.espeak_voice xh`
     - One generic engine (`piper.phonemize_rules`) and one JSON table per language in `piper/rules/`: longest-match graphemes, context rules, an optional word lexicon, and tone diacritics written as the tone digits Thai and Chinese voices already use

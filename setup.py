@@ -97,6 +97,8 @@ setup(
             "pysilero-vad>=2.1,<3",
             "cython>=3,<4",
             "librosa<1",
+            # for "python3 setup.py build_ext --inplace" in docs/TRAINING.md
+            "scikit-build<1",
         ],
         "dev": [
             "black==24.8.0",
