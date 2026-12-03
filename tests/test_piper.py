@@ -11,8 +11,8 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from piper import PiperVoice
-from piper.const import BOS, EOS
+from piper import PiperVoice, SynthesisConfig
+from piper.const import BOS, EOS, PAD
 from piper.phonemize_espeak import EspeakPhonemizer
 
 from . import EN_US_VOWEL_CLUSTERS
@@ -311,6 +311,99 @@ def test_sentence_silence_between_lines(
     # Two one-second sentences of the test voice with half a second between them
     sample_rate = 22050
     assert num_samples == (2 * sample_rate) + (sample_rate // 2)
+
+
+def test_sentence_silence_output_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With --output-dir, silence goes between the sentences of each file."""
+    from piper.__main__ import main
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "piper",
+            "-m",
+            str(_TEST_VOICE),
+            "--sentence-silence",
+            "0.5",
+            "--output-dir",
+            str(tmp_path),
+        ],
+    )
+    monkeypatch.setattr(
+        sys, "stdin", io.StringIO("This is a test. This is another.\nThis is a third.")
+    )
+
+    main()
+
+    num_samples = []
+    for wav_path in tmp_path.glob("*.wav"):
+        with wave.open(str(wav_path), "rb") as wav_input:
+            num_samples.append(wav_input.getnframes())
+
+    sample_rate = 22050
+    assert sorted(num_samples) == [sample_rate, (2 * sample_rate) + (sample_rate // 2)]
+
+
+@pytest.mark.parametrize("sentence_silence", [0.0, 0.15, 0.25])
+def test_synthesize_wav_sentence_silence(sentence_silence: float) -> None:
+    """SynthesisConfig.sentence_silence puts silence between sentences."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    syn_config = SynthesisConfig(sentence_silence=sentence_silence)
+    text = "This is a test. This is another test. This is a third test."
+
+    with io.BytesIO() as wav_io:
+        wav_output: wave.Wave_write = wave.open(wav_io, "wb")
+        with wav_output:
+            voice.synthesize_wav(text, wav_output, syn_config=syn_config)
+
+        wav_io.seek(0)
+        with wave.open(wav_io, "rb") as wav_input:
+            num_samples = wav_input.getnframes()
+
+    # Three one-second sentences of the test voice with whole samples of silence
+    # between them
+    sample_rate = voice.config.sample_rate
+    assert num_samples == (3 * sample_rate) + (2 * int(sample_rate * sentence_silence))
+
+    # synthesize still yields one chunk per sentence
+    assert len(list(voice.synthesize(text, syn_config))) == 3
+
+
+def test_synthesize_wav_sentence_silence_alignments() -> None:
+    """Silence between sentences is aligned to PAD, so alignments match the audio."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    syn_config = SynthesisConfig(sentence_silence=0.2)
+
+    def phoneme_ids_to_audio(phoneme_ids, *args, **kwargs):
+        # 256 samples per phoneme id
+        return np.zeros(256 * len(phoneme_ids)), np.full(len(phoneme_ids), 256)
+
+    with io.BytesIO() as wav_io:
+        wav_output: wave.Wave_write = wave.open(wav_io, "wb")
+        with wav_output, patch.object(
+            voice, "phoneme_ids_to_audio", phoneme_ids_to_audio
+        ):
+            alignments = voice.synthesize_wav(
+                "Test 1. Test 2.",
+                wav_output,
+                syn_config=syn_config,
+                include_alignments=True,
+            )
+
+        wav_io.seek(0)
+        with wave.open(wav_io, "rb") as wav_input:
+            num_samples = wav_input.getnframes()
+
+    assert alignments is not None
+    phonemes = [alignment.phoneme for alignment in alignments]
+    eos_idx = phonemes.index(EOS)
+    assert phonemes[eos_idx : eos_idx + 3] == [EOS, PAD, BOS]
+    assert alignments[eos_idx + 1].phoneme_ids == []
+    assert alignments[eos_idx + 1].num_samples == int(voice.config.sample_rate * 0.2)
+    assert sum(alignment.num_samples for alignment in alignments) == num_samples
 
 
 def test_ar_tashkeel() -> None:

@@ -32,10 +32,13 @@ syn_config = SynthesisConfig(
     noise_scale=1.0,  # more audio variation
     noise_w_scale=1.0,  # more speaking variation
     normalize_audio=False, # use raw audio from voice
+    sentence_silence=0.5,  # half a second of silence between sentences
 )
 
 voice.synthesize_wav(..., syn_config=syn_config)
 ```
+
+`sentence_silence` is used by `synthesize_wav` (like `--sentence-silence` on the command line). `PiperVoice.synthesize` below yields one chunk per sentence without silence, so add it between chunks yourself when streaming.
 
 To use CUDA for GPU acceleration:
 

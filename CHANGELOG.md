@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `sentence_silence` to `SynthesisConfig` for silence between sentences in the Python API (#112)
+    - `--sentence-silence` was only available on the command line and in `piper.http_server`, each with its own code; `PiperVoice.synthesize_wav` put the sentences right after each other
+    - `synthesize_wav`, the `piper` command and `piper.http_server` now all take the silence from `SynthesisConfig.sentence_silence`; `PiperVoice.synthesize` still yields one chunk per sentence without silence
+    - The silence is aligned to a `_` phoneme, so alignments from `synthesize_wav(..., include_alignments=True)` and the timeline of the web page add up to the audio
+    - `/synthesize` accepts `sentence_silence`, which falls back to `--sentence-silence`
+
 - Add a `GET /health` endpoint to `piper.http_server`
     - Returns `{"status": "healthy"}`, so clients and container health checks can see that the server is up without requesting `/voices` (which reads every voice config in the data directories) or synthesizing text
 

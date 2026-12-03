@@ -15,6 +15,7 @@ from pathvalidate import sanitize_filename
 
 from . import AudioChunk, PiperVoice, SynthesisConfig
 from .audio_playback import AudioPlayer
+from .voice import _with_sentence_silence
 
 _FILE = Path(__file__)
 _LOGGER = logging.getLogger(_FILE.stem)
@@ -183,43 +184,31 @@ def main() -> None:
         noise_w_scale=args.noise_w_scale,
         normalize_audio=(not args.no_normalize),
         volume=args.volume,
+        sentence_silence=args.sentence_silence,
     )
 
     wav_file: wave.Wave_write
 
-    # 16-bit samples for silence.
-    # Compute whole samples first, then multiply by 2 bytes/sample so the byte
-    # count is always even. Otherwise an odd byte count would write a half frame
-    # of 16-bit PCM and misalign every subsequent sample (see issue #253).
-    silence_int16_bytes = bytes(
-        int(voice.config.sample_rate * args.sentence_silence) * 2
-    )
+    def audio_chunks() -> Iterable[AudioChunk]:
+        # Sentences of every line, so that silence also goes between lines
+        sentence_chunks = (
+            audio_chunk
+            for line in lines()
+            for audio_chunk in voice.synthesize(line, syn_config)
+        )
+        return _with_sentence_silence(sentence_chunks, syn_config)
 
-    def set_wav_format() -> None:
+    def lines_to_wav() -> None:
         # Set up front so that input without speech still gives a valid WAV file
         wav_file.setframerate(voice.config.sample_rate)
         wav_file.setsampwidth(2)
         wav_file.setnchannels(1)
-
-    def audio_chunks() -> Iterable[AudioChunk]:
-        # Sentences of every line, so that silence also goes between lines
-        for line in lines():
-            yield from voice.synthesize(line, syn_config)
-
-    def lines_to_wav() -> None:
-        set_wav_format()
-        for i, audio_chunk in enumerate(audio_chunks()):
-            if i > 0:
-                wav_file.writeframes(silence_int16_bytes)
-
+        for audio_chunk in audio_chunks():
             wav_file.writeframes(audio_chunk.audio_int16_bytes)
 
     if args.output_raw:
         # Write raw audio to stdout as its produced
-        for i, audio_chunk in enumerate(audio_chunks()):
-            if i > 0:
-                sys.stdout.buffer.write(silence_int16_bytes)
-
+        for audio_chunk in audio_chunks():
             sys.stdout.buffer.write(audio_chunk.audio_int16_bytes)
             sys.stdout.buffer.flush()
     elif args.output_dir:
@@ -238,12 +227,7 @@ def main() -> None:
 
             wav_file = wave.open(str(wav_path), "wb")
             with wav_file:
-                set_wav_format()
-                for i, audio_chunk in enumerate(voice.synthesize(line, syn_config)):
-                    if i > 0:
-                        wav_file.writeframes(silence_int16_bytes)
-
-                    wav_file.writeframes(audio_chunk.audio_int16_bytes)
+                voice.synthesize_wav(line, wav_file, syn_config)
 
             _LOGGER.info("Wrote %s", wav_path)
     else:
@@ -259,10 +243,7 @@ def main() -> None:
         elif (not args.output_file) and AudioPlayer.is_available():
             # Play audio using ffplay
             with AudioPlayer(voice.config.sample_rate) as player:
-                for i, audio_chunk in enumerate(audio_chunks()):
-                    if i > 0:
-                        player.play(silence_int16_bytes)
-
+                for audio_chunk in audio_chunks():
                     player.play(audio_chunk.audio_int16_bytes)
         else:
             # Write to WAV file

@@ -103,6 +103,40 @@ class AudioChunk:
         return self.audio_int16_array.tobytes()
 
 
+def _with_sentence_silence(
+    audio_chunks: Iterable[AudioChunk], syn_config: SynthesisConfig
+) -> Iterable[AudioChunk]:
+    """Put syn_config.sentence_silence seconds of silence between audio chunks.
+
+    The silence is a chunk of its own. When the chunk after it has alignments,
+    the silence is aligned to a "_" phoneme so that alignments still add up to
+    the audio.
+    """
+    for i, audio_chunk in enumerate(audio_chunks):
+        if (i > 0) and (syn_config.sentence_silence > 0):
+            # Whole samples, so that 16-bit audio never gets a half sample (#253)
+            num_samples = int(audio_chunk.sample_rate * syn_config.sentence_silence)
+            yield AudioChunk(
+                sample_rate=audio_chunk.sample_rate,
+                sample_width=audio_chunk.sample_width,
+                sample_channels=audio_chunk.sample_channels,
+                audio_float_array=np.zeros(num_samples, dtype=np.float32),
+                phonemes=[],
+                phoneme_ids=[],
+                phoneme_alignments=(
+                    [
+                        PhonemeAlignment(
+                            phoneme=PAD, phoneme_ids=[], num_samples=num_samples
+                        )
+                    ]
+                    if audio_chunk.phoneme_alignments is not None
+                    else None
+                ),
+            )
+
+        yield audio_chunk
+
+
 @dataclass
 class PiperVoice:
     """A voice for Piper."""
@@ -489,12 +523,15 @@ class PiperVoice:
 
         :param text: Text to synthesize.
         :param wav_file: WAV file writer.
-        :param syn_config: Synthesis configuration.
+        :param syn_config: Synthesis configuration (sentence_silence puts silence between sentences).
         :param set_wav_format: True if the WAV format should be set automatically.
         :param include_alignments: If True and the model supports it, return phoneme/audio alignments.
 
         :return: Phoneme/audio alignments if include_alignments is True, otherwise None.
         """
+        if syn_config is None:
+            syn_config = _DEFAULT_SYNTHESIS_CONFIG
+
         if set_wav_format:
             # Set the format before synthesizing so that text without any
             # speech still produces a valid (empty) WAV file.
@@ -503,8 +540,11 @@ class PiperVoice:
             wav_file.setnchannels(1)
 
         alignments: list[PhonemeAlignment] = []
-        for audio_chunk in self.synthesize(
-            text, syn_config=syn_config, include_alignments=include_alignments
+        for audio_chunk in _with_sentence_silence(
+            self.synthesize(
+                text, syn_config=syn_config, include_alignments=include_alignments
+            ),
+            syn_config,
         ):
             wav_file.writeframes(audio_chunk.audio_int16_bytes)
 

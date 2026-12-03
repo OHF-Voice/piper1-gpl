@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import List, Optional
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from piper import PiperVoice
@@ -111,6 +112,52 @@ def test_sentence_silence(
         silence = pcm[start : start + silence_bytes]
         assert len(silence) // frame_size == silence_samples
         assert silence == bytes(silence_bytes)
+
+
+def test_sentence_silence_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request's sentence_silence overrides --sentence-silence and is aligned."""
+    pytest.importorskip("flask")
+
+    def phoneme_ids_to_audio(self, phoneme_ids, *args, **kwargs):
+        # 256 samples per phoneme id
+        return np.zeros(256 * len(phoneme_ids)), np.full(len(phoneme_ids), 256)
+
+    monkeypatch.setattr(
+        http_server.PiperVoice, "phoneme_ids_to_audio", phoneme_ids_to_audio
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["piper.http_server", "-m", str(_TEST_VOICE), "--sentence-silence", "0.1"],
+    )
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    with run.call_args.args[0].test_client() as client:
+        info = client.get("/info").get_json()
+        assert info["voice"]["defaults"]["sentence_silence"] == 0.1
+
+        response = client.post(
+            "/synthesize", json={"text": "Test 1. Test 2.", "sentence_silence": 0.25}
+        )
+        assert response.status_code == 200
+        alignments = client.get("/info").get_json()["last"]["alignments"]
+
+    with wave.open(io.BytesIO(response.data), "rb") as wav_input:
+        sample_rate = wav_input.getframerate()
+        num_samples = wav_input.getnframes()
+
+    # The silence between the sentences is aligned, so the web page's timeline
+    # stays in sync with the audio
+    phonemes = [alignment["phoneme"] for alignment in alignments]
+    eos_idx = phonemes.index("$")
+    assert phonemes[eos_idx : eos_idx + 3] == ["$", "_", "^"]
+    assert alignments[eos_idx + 1]["seconds"] == pytest.approx(
+        int(sample_rate * 0.25) / sample_rate
+    )
+    assert sum(alignment["seconds"] for alignment in alignments) == pytest.approx(
+        num_samples / sample_rate
+    )
 
 
 @pytest.mark.parametrize("voice_name", [None, "alternate"])

@@ -14,6 +14,7 @@ from flask import Flask, Response, render_template, request
 
 from . import PiperVoice, SynthesisConfig
 from .download_voices import VOICES_JSON, download_voice
+from .voice import _with_sentence_silence
 
 _LOGGER = logging.getLogger()
 
@@ -162,6 +163,7 @@ def main() -> None:
                 if args.noise_w_scale is not None
                 else voice.config.noise_w_scale
             ),
+            "sentence_silence": args.sentence_silence,
         }
 
     def voice_speakers(voice: PiperVoice) -> List[Dict[str, Any]]:
@@ -199,7 +201,8 @@ def main() -> None:
               "speaker_id": <speaker id>,
               "length_scale": <length scale>,
               "noise_scale": <noise scale>,
-              "noise_w_scale": <noise w scale>
+              "noise_w_scale": <noise w scale>,
+              "sentence_silence": <seconds of silence between sentences>
             }
           },
           "last": {                            (null until something is synthesized)
@@ -301,7 +304,8 @@ def main() -> None:
           "speaker_id": <speaker id>,    (optional, overrides speaker)
           "length_scale": 1.0,           (optional)
           "noise_scale": 0.667,          (optional)
-          "noise_w_scale": 0.8           (optional)
+          "noise_w_scale": 0.8,          (optional)
+          "sentence_silence": 0.0        (optional, seconds)
         }
 
         Anything left out falls back to the command-line arguments, and then to
@@ -366,6 +370,9 @@ def main() -> None:
             length_scale=float(data.get("length_scale", defaults["length_scale"])),
             noise_scale=float(data.get("noise_scale", defaults["noise_scale"])),
             noise_w_scale=float(data.get("noise_w_scale", defaults["noise_w_scale"])),
+            sentence_silence=float(
+                data.get("sentence_silence", defaults["sentence_silence"])
+            ),
         )
 
         _LOGGER.debug("Synthesizing text: '%s' with config=%s", text, syn_config)
@@ -379,17 +386,10 @@ def main() -> None:
                 wav_file.setframerate(voice.config.sample_rate)
                 wav_file.setsampwidth(2)
                 wav_file.setnchannels(1)
-                for i, audio_chunk in enumerate(
-                    voice.synthesize(text, syn_config, include_alignments=True)
+                for audio_chunk in _with_sentence_silence(
+                    voice.synthesize(text, syn_config, include_alignments=True),
+                    syn_config,
                 ):
-                    if i > 0:
-                        wav_file.writeframes(
-                            bytes(
-                                int(voice.config.sample_rate * args.sentence_silence)
-                                * 2
-                            )
-                        )
-
                     wav_file.writeframes(audio_chunk.audio_int16_bytes)
 
                     # Collect phonemes/alignments for the web page
