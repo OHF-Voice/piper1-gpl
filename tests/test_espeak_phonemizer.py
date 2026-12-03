@@ -140,3 +140,18 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
     (kyrgyz,) = phonemizer.phonemize("ky", "чай жол шаар аң хат")
     assert not {"S", "Z", "N", "X"} & set(kyrgyz)
     assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
+
+
+def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
+    """espeak-ng ends a clause at the dot of an abbreviation ("Mr.") but does not
+    mark it as a sentence end; its words must not run into the next clause's."""
+    from piper import espeakbridge
+
+    monkeypatch.setattr(
+        espeakbridge,
+        "get_phonemes",
+        lambda text: [("mˈɪstə", "", False), ("smˈɪθ kˈeɪm", ".", True)],
+    )
+    assert EspeakPhonemizer().phonemize("en-us", "Mr. Smith came.") == [
+        list("mˈɪstə smˈɪθ kˈeɪm."),
+    ]
