@@ -397,6 +397,29 @@ def test_sentence_silence_output_dir(
     assert sorted(num_samples) == [sample_rate, (2 * sample_rate) + (sample_rate // 2)]
 
 
+def test_output_dir_timestamps_are_unique(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lines get their own files even when the clock does not move between them."""
+    from piper import __main__ as piper_main
+
+    # On Windows, time.monotonic_ns() ticks every ~16 ms, so short lines can
+    # read the same value.
+    monkeypatch.setattr(piper_main, "time", MagicMock(monotonic_ns=lambda: 1000))
+    monkeypatch.setattr(
+        sys, "argv", ["piper", "-m", str(_TEST_VOICE), "--output-dir", str(tmp_path)]
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO("One.\nTwo.\nThree."))
+
+    piper_main.main()
+
+    assert sorted(p.name for p in tmp_path.glob("*.wav")) == [
+        "1000.wav",
+        "1001.wav",
+        "1002.wav",
+    ]
+
+
 @pytest.mark.parametrize("sentence_silence", [0.0, 0.15, 0.25])
 def test_synthesize_wav_sentence_silence(sentence_silence: float) -> None:
     """SynthesisConfig.sentence_silence puts silence between sentences."""

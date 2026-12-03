@@ -215,6 +215,7 @@ def main() -> None:
         # Write multiple WAV files to a directory, one per line
         output_dir = Path(args.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
+        last_timestamp = 0
 
         for line in lines():
             if args.output_dir_naming == "text":
@@ -222,8 +223,11 @@ def main() -> None:
                 text = sanitize_filename(line.strip())
                 wav_path = output_dir / f"{text}.wav"
             else:
-                # WAV file is named with a unique timestamp
-                wav_path = output_dir / f"{time.monotonic_ns()}.wav"
+                # WAV file is named with a unique timestamp. The clock can
+                # return the same value for two lines (on Windows it ticks
+                # every ~16 ms), so never reuse or go below the last one.
+                last_timestamp = max(time.monotonic_ns(), last_timestamp + 1)
+                wav_path = output_dir / f"{last_timestamp}.wav"
 
             wav_file = wave.open(str(wav_path), "wb")
             with wav_file:
