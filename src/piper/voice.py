@@ -272,6 +272,17 @@ class PiperVoice:
 
             return phonemizer.phonemize(text)
 
+        if self.config.phoneme_type == PhonemeType.RULES:
+            from .phonemize_rules import RulesPhonemizer
+
+            # Grapheme rule table; espeak.voice names the language (xh, st, tn)
+            phonemizer = getattr(self, "_rules_phonemizer", None)
+            if phonemizer is None:
+                phonemizer = RulesPhonemizer(self.config.espeak_voice)
+                setattr(self, "_rules_phonemizer", phonemizer)
+
+            return phonemizer.phonemize(text)
+
         if self.config.phoneme_type != PhonemeType.ESPEAK:
             raise ValueError(f"Unexpected phoneme type: {self.config.phoneme_type}")
 
@@ -415,7 +426,10 @@ class PiperVoice:
                     expected_ids = self.config.phoneme_id_map.get(phoneme, [])
 
                     ids_to_check: Sequence[int]
-                    if phoneme != EOS:
+                    if phoneme not in self.config.phoneme_id_map:
+                        # phonemes_to_ids skips it (and its PAD) with a warning
+                        ids_to_check = []
+                    elif phoneme != EOS:
                         ids_to_check = list(itertools.chain(expected_ids, pad_ids))
                     else:
                         ids_to_check = expected_ids

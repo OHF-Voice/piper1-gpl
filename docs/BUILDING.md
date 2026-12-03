@@ -6,7 +6,10 @@ You will need the following system packages installed (`apt-get`):
 
 * `build-essential`
 * `cmake`
+* `git`
 * `ninja-build`
+* `python3-dev`
+* `python3-venv`
 
 To create a dev environment:
 
@@ -15,7 +18,7 @@ git clone https://github.com/OHF-voice/piper1-gpl.git
 cd piper1-gpl
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m pip install -e .[dev]
+python3 -m pip install -e '.[dev]'
 ```
 
 Next, run `script/dev_build` or manually build the extension:

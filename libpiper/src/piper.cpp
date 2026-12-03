@@ -835,8 +835,12 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
     sentence_ids.push_back(ID_EOS);
     sentence_codepoints.push_back(PHONEME_SEPARATOR);
 
-    synth->phoneme_id_queue.emplace(
-        std::move(std::make_pair(sentence_codepoints, sentence_ids)));
+    // Each queued sentence owns its own codepoints and ids. Both vectors
+    // must start empty for the next sentence, or later chunks would carry
+    // every earlier sentence's codepoints.
+    synth->phoneme_id_queue.emplace(std::move(sentence_codepoints),
+                                    std::move(sentence_ids));
+    sentence_codepoints.clear();
     sentence_ids.clear();
   }
 
