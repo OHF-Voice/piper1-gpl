@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0
 
 - Rename the Python package from `piper` to `piper_tts` (#182)
     - The unrelated mouse configuration tool [libratbag/piper](https://github.com/libratbag/piper) also installs `site-packages/piper/` and `/usr/bin/piper`, so a system package manager could not install both
