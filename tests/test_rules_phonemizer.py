@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from piper.config import PhonemeType, PiperConfig
-from piper.phoneme_ids import DEFAULT_PHONEME_ID_MAP, phonemes_to_ids
-from piper.phonemize_rules import (
+from piper_tts.config import PhonemeType, PiperConfig
+from piper_tts.phoneme_ids import DEFAULT_PHONEME_ID_MAP, phonemes_to_ids
+from piper_tts.phonemize_rules import (
     RULES_DIR,
     TONE_DIGITS,
     RulesPhonemizer,
@@ -17,7 +17,7 @@ from piper.phonemize_rules import (
     available_languages,
     resolve_table_path,
 )
-from piper.voice import PiperVoice
+from piper_tts.voice import PiperVoice
 
 SHIPPED = ["st", "tn", "xh"]
 

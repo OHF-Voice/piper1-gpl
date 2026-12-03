@@ -11,8 +11,8 @@ from typing import BinaryIO, Literal, Optional, Union
 
 import pytest
 
-from piper import __main__ as piper_main
-from piper.__main__ import main
+from piper_tts import __main__ as piper_main
+from piper_tts.__main__ import main
 
 _TESTS_DIR = Path(__file__).parent
 

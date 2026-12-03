@@ -26,9 +26,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 lightning = pytest.importorskip("lightning")
-cli_module = pytest.importorskip("piper.train.__main__")
-checkpoint_module = pytest.importorskip("piper.train.checkpoint")
-lightning_module = pytest.importorskip("piper.train.vits.lightning")
+cli_module = pytest.importorskip("piper_tts.train.__main__")
+checkpoint_module = pytest.importorskip("piper_tts.train.checkpoint")
+lightning_module = pytest.importorskip("piper_tts.train.vits.lightning")
 
 VitsModel = lightning_module.VitsModel
 
@@ -167,11 +167,11 @@ def test_windows_paths_load_anywhere(tmp_path):
     assert loaded["dataset_dir"] == pathlib.PureWindowsPath(r"C:\data\lessac")
 
 
-# -- python3 -m piper.train fit --ckpt_path ------------------------------------
+# -- python3 -m piper_tts.train fit --ckpt_path ------------------------------------
 
 
 def _parse_fit_args(monkeypatch, tmp_path: Path, *args: str):
-    """Run piper.train's main() up to, but not including, Trainer.fit."""
+    """Run piper_tts.train's main() up to, but not including, Trainer.fit."""
     clis: list = []
     monkeypatch.setattr(
         cli_module.VitsLightningCLI,
@@ -182,7 +182,7 @@ def _parse_fit_args(monkeypatch, tmp_path: Path, *args: str):
         sys,
         "argv",
         [
-            "piper.train",
+            "piper_tts.train",
             "fit",
             "--data.voice_name",
             "test",
@@ -309,7 +309,7 @@ def test_load_ckpt_with_stale_hparams_from_the_cli(tmp_path):
 
 def test_export_onnx_piper_train_ckpt(monkeypatch, tmp_path):
     pytest.importorskip("onnx")
-    export_onnx = pytest.importorskip("piper.train.export_onnx")
+    export_onnx = pytest.importorskip("piper_tts.train.export_onnx")
     ckpt_path = _piper_train_ckpt(_tiny_model(), tmp_path)
     onnx_path = tmp_path / "voice.onnx"
 
@@ -330,7 +330,7 @@ def test_export_onnx_piper_train_ckpt(monkeypatch, tmp_path):
 
 
 def test_infer_torch_piper_train_ckpt(monkeypatch, tmp_path):
-    infer_torch = pytest.importorskip("piper.train.infer_torch")
+    infer_torch = pytest.importorskip("piper_tts.train.infer_torch")
     ckpt_path = _piper_train_ckpt(_tiny_model(), tmp_path)
     output_dir = tmp_path / "wavs"
 

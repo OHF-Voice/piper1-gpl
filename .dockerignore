@@ -8,13 +8,16 @@
 !licenses/
 
 # The whole package, without local build output
-!src/piper/
-src/piper/**/__pycache__/
-src/piper/**/*.so
-src/piper/**/*.pyd
-src/piper/espeak-ng-data/
-src/piper/train/vits/monotonic_align/core.c
-src/piper/train/vits/monotonic_align/monotonic_align/
+!src/piper_tts/
+src/piper_tts/**/__pycache__/
+src/piper_tts/**/*.so
+src/piper_tts/**/*.pyd
+src/piper_tts/espeak-ng-data/
+src/piper_tts/train/vits/monotonic_align/core.c
+src/piper_tts/train/vits/monotonic_align/monotonic_align/
+
+# Deprecated `piper` alias package
+!src/piper/__init__.py
 
 !script/setup
 !script/dev_build

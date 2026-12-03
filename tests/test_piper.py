@@ -11,9 +11,9 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from piper import PiperVoice, SynthesisConfig
-from piper.const import BOS, EOS, PAD
-from piper.phonemize_espeak import EspeakPhonemizer
+from piper_tts import PiperVoice, SynthesisConfig
+from piper_tts.const import BOS, EOS, PAD
+from piper_tts.phonemize_espeak import EspeakPhonemizer
 
 from . import EN_US_VOWEL_CLUSTERS
 
@@ -49,8 +49,8 @@ def test_load_voice_cuda_preloads_libraries(
         return MagicMock()
 
     with patch(
-        "piper.voice.onnxruntime.preload_dlls", preload_dlls, create=True
-    ), patch("piper.voice.onnxruntime.InferenceSession", inference_session):
+        "piper_tts.voice.onnxruntime.preload_dlls", preload_dlls, create=True
+    ), patch("piper_tts.voice.onnxruntime.InferenceSession", inference_session):
         PiperVoice.load(_TEST_VOICE, use_cuda=True)
 
     assert calls == ["preload", "session"]
@@ -64,10 +64,10 @@ def test_load_voice_cuda_preloads_libraries(
 def test_load_voice_cuda_preload_failure() -> None:
     """Test that a failed preload still creates the CUDA session."""
     with patch(
-        "piper.voice.onnxruntime.preload_dlls",
+        "piper_tts.voice.onnxruntime.preload_dlls",
         side_effect=RuntimeError("no CUDA"),
         create=True,
-    ), patch("piper.voice.onnxruntime.InferenceSession") as inference_session:
+    ), patch("piper_tts.voice.onnxruntime.InferenceSession") as inference_session:
         voice = PiperVoice.load(_TEST_VOICE, use_cuda=True)
 
     assert voice.session is inference_session.return_value
@@ -76,8 +76,8 @@ def test_load_voice_cuda_preload_failure() -> None:
 def test_load_voice_cpu_skips_cuda_preload() -> None:
     """Test that CPU inference doesn't load CUDA libraries."""
     with patch(
-        "piper.voice.onnxruntime.preload_dlls", create=True
-    ) as preload_dlls, patch("piper.voice.onnxruntime.InferenceSession"):
+        "piper_tts.voice.onnxruntime.preload_dlls", create=True
+    ) as preload_dlls, patch("piper_tts.voice.onnxruntime.InferenceSession"):
         PiperVoice.load(_TEST_VOICE)
 
     preload_dlls.assert_not_called()
@@ -235,7 +235,7 @@ def test_synthesize_wav_no_speech() -> None:
 
 def test_cli_no_speech(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Input without speech still gives a valid, empty WAV file."""
-    from piper.__main__ import main
+    from piper_tts.__main__ import main
 
     output_path = tmp_path / "out.wav"
     monkeypatch.setattr(
@@ -263,7 +263,7 @@ def test_sentence_silence_even_byte_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sentence_silence: float
 ) -> None:
     """Inter-sentence silence must never leave the WAV data chunk odd-length."""
-    from piper.__main__ import main
+    from piper_tts.__main__ import main
 
     output_path = tmp_path / "out.wav"
     monkeypatch.setattr(
@@ -312,7 +312,7 @@ def test_sentence_silence_between_lines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output_arg: str
 ) -> None:
     """Silence goes after every sentence but the last, also across lines."""
-    from piper import __main__ as piper_main
+    from piper_tts import __main__ as piper_main
 
     output_path = tmp_path / "out.wav"
     argv = ["piper", "-m", str(_TEST_VOICE), "--sentence-silence", "0.5"]
@@ -367,7 +367,7 @@ def test_sentence_silence_output_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With --output-dir, silence goes between the sentences of each file."""
-    from piper.__main__ import main
+    from piper_tts.__main__ import main
 
     monkeypatch.setattr(
         sys,
@@ -401,7 +401,7 @@ def test_output_dir_timestamps_are_unique(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Lines get their own files even when the clock does not move between them."""
-    from piper import __main__ as piper_main
+    from piper_tts import __main__ as piper_main
 
     # On Windows, time.monotonic_ns() ticks every ~16 ms, so short lines can
     # read the same value.
@@ -756,7 +756,7 @@ def test_synthesize_alignment_missing_phoneme() -> None:
 def test_add_alignment_output_autodetect() -> None:
     """Test autodetecting and marking the Ceil tensor as an output."""
     onnx = pytest.importorskip("onnx")
-    from piper.patch_voice_with_alignment import add_alignment_output
+    from piper_tts.patch_voice_with_alignment import add_alignment_output
 
     model = onnx.parser.parse_model(
         """
@@ -777,7 +777,7 @@ def test_add_alignment_output_autodetect() -> None:
 def test_add_alignment_output_errors() -> None:
     """Test errors when no Ceil tensor exists or it is already an output."""
     onnx = pytest.importorskip("onnx")
-    from piper.patch_voice_with_alignment import add_alignment_output
+    from piper_tts.patch_voice_with_alignment import add_alignment_output
 
     # No Ceil node
     no_ceil = onnx.parser.parse_model(
@@ -926,7 +926,7 @@ def test_training_phonemize_matches_inference_with_vowel_clusters() -> None:
     """
     import json
 
-    dataset = pytest.importorskip("piper.train.vits.dataset")
+    dataset = pytest.importorskip("piper_tts.train.vits.dataset")
     VitsDataModule = dataset.VitsDataModule
 
     data_module = VitsDataModule(
