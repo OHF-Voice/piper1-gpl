@@ -27,6 +27,15 @@
     - The onnxruntime session used a single intra-op thread, which made synthesis about three times slower than the Python API on the same machine
     - It now uses the number of performance cores on Apple platforms and half of the hardware threads elsewhere, at most 4
 
+- Build `libpiper` with onnxruntime older than 1.22, such as the 1.21 in Debian 13
+    - `Ort::Session::GetOutputNames()` first appeared in onnxruntime 1.22; the output names are now read one at a time with `GetOutputNameAllocated`
+
+- Document when `piper_synthesize_next` returns `PIPER_DONE`
+    - Since 1.5.0 it comes back from the same call as the final chunk (`is_last = true`), and that chunk can contain audio, so a loop that stops at `PIPER_DONE` before using the chunk drops the end of the speech
+    - `piper.h` now says so and shows a loop that keeps the final chunk
+
+- Remove `libpiper/ .clang-format`, which clang-format never read because of the space in its name
+
 - Stop training with an error when no utterance is usable
     - `VitsDataModule.setup()` skips an utterance whose audio or cached tensors are missing; when that leaves none, it now raises `ValueError` instead of running epochs of zero steps
 
