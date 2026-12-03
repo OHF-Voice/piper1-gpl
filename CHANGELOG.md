@@ -2,13 +2,6 @@
 
 ## Unreleased
 
-- Fix fine-tuning, exporting and inferring from the published checkpoints with torch 2.6 and later (#108, #132)
-    - torch 2.6 made `torch.load` default to `weights_only=True`, which refuses the `pathlib` paths that the original `piper_train` saved in the hyperparameters of every published checkpoint, so `--ckpt_path`, `piper.train.export_onnx` and `piper.train.infer_torch` failed with `Unsupported global: GLOBAL pathlib.PosixPath`
-    - Paths are now allowed under both of the names Python pickles them as. On Python 3.13 the class lives in `pathlib._local`, so the `add_safe_globals([pathlib.PosixPath])` that torch's error message suggests allows `pathlib._local.PosixPath` and not the `pathlib.PosixPath` in these checkpoints. A path saved on the other OS loads as a pure path
-    - Once past that, `--ckpt_path` failed with `Subcommand 'fit' does not accept option 'model.sample_bytes'`: LightningCLI merges every saved hyperparameter into the config, and the published checkpoints have dozens that `VitsModel` no longer takes. Those are now dropped and logged; the rest still override `--model.*` flags, as before
-    - `export_onnx`, `export_generator` and `infer_torch` also failed on a checkpoint saved by `piper.train` with a hyperparameter `VitsModel` no longer takes (e.g. `phonemes_path`), because Lightning rebuilt the model through LightningCLI's parser. They now pass the hyperparameters to `VitsModel` directly, which ignores unknown ones
-    - The training docs now fine-tune with `--model.warmstart_ckpt`, which starts a fresh optimizer and learning rate schedule, and keep `--ckpt_path` for resuming your own runs
-
 - Add a rule-table phonemizer for languages without a usable espeak-ng voice: isiXhosa (`xh`), Sesotho (`st`) and Setswana (`tn`)
     - `"phoneme_type": "rules"`, with `espeak.voice` naming the language; train with `--data.phoneme_type rules --data.espeak_voice xh`
     - One generic engine (`piper.phonemize_rules`) and one JSON table per language in `piper/rules/`: longest-match graphemes, context rules, an optional word lexicon, and tone diacritics written as the tone digits Thai and Chinese voices already use
@@ -129,6 +122,12 @@
 - Fix exporting a checkpoint to ONNX with torch 2.9 or newer
     - torch 2.9 made the dynamo-based exporter the default for `torch.onnx.export`; it needs `onnxscript`, which Piper does not install, and it cannot trace `infer()`, whose output length depends on the predicted durations, so `python3 -m piper.train.export_onnx` failed (`GuardOnDataDependentSymNode`)
     - The export now asks for the TorchScript exporter explicitly, and the `train` extra requires torch 2.5 or newer, the first version with that option
+- Fix fine-tuning, exporting and inferring from the published checkpoints with torch 2.6 and later (#108, #132)
+    - torch 2.6 made `torch.load` default to `weights_only=True`, which refuses the `pathlib` paths that the original `piper_train` saved in the hyperparameters of every published checkpoint, so `--ckpt_path`, `piper.train.export_onnx` and `piper.train.infer_torch` failed with `Unsupported global: GLOBAL pathlib.PosixPath`
+    - Paths are now allowed under both of the names Python pickles them as. On Python 3.13 the class lives in `pathlib._local`, so the `add_safe_globals([pathlib.PosixPath])` that torch's error message suggests allows `pathlib._local.PosixPath` and not the `pathlib.PosixPath` in these checkpoints. A path saved on the other OS loads as a pure path
+    - Once past that, `--ckpt_path` failed with `Subcommand 'fit' does not accept option 'model.sample_bytes'`: LightningCLI merges every saved hyperparameter into the config, and the published checkpoints have dozens that `VitsModel` no longer takes. Those are now dropped and logged; the rest still override `--model.*` flags, as before
+    - `export_onnx`, `export_generator` and `infer_torch` also failed on a checkpoint saved by `piper.train` with a hyperparameter `VitsModel` no longer takes (e.g. `phonemes_path`), because Lightning rebuilt the model through LightningCLI's parser. They now pass the hyperparameters to `VitsModel` directly, which ignores unknown ones
+    - The training docs now fine-tune with `--model.warmstart_ckpt`, which starts a fresh optimizer and learning rate schedule, and keep `--ckpt_path` for resuming your own runs
 - Add `script/libritts_r_to_csv`, which converts extracted LibriTTS-R splits to Piper's metadata CSV
     - Writes through `csv.writer(delimiter="|")` so quoting round-trips through the `csv.reader` the trainer uses — a hand-rolled `"|".join()` silently drops the quotation marks that LibriTTS dialogue is full of
     - Falls back from `.normalized.txt` to the chapter `.trans.tsv` to `.original.txt`, and skips utterances whose audio has no transcript
