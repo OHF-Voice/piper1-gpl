@@ -9,6 +9,7 @@ Requires the onnx package to be installed (not onnxruntime).
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -114,4 +115,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
