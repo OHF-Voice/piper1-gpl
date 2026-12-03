@@ -27,6 +27,9 @@
     - The onnxruntime session used a single intra-op thread, which made synthesis about three times slower than the Python API on the same machine
     - It now uses the number of performance cores on Apple platforms and half of the hardware threads elsewhere, at most 4
 
+- Build `libpiper` with onnxruntime older than 1.22, such as the 1.21 in Debian 13
+    - `Ort::Session::GetOutputNames()` first appeared in onnxruntime 1.22; the output names are now read one at a time with `GetOutputNameAllocated`
+
 - Phonemize Hebrew with `HebrewPhonemizer` in `piper.train.infer_torch`
     - The dispatch had no `HEBREW` branch, so a Hebrew checkpoint was inferred from raw espeak-ng output with no error
     - The espeak-ng fallback in `infer_torch` and in the training dataset now raises `ValueError` for any phoneme type other than `espeak`, as `PiperVoice.phonemize` already does, so a type without its own branch fails instead of training or inferring on the wrong phonemes
