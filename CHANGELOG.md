@@ -30,6 +30,10 @@
 - Build `libpiper` with onnxruntime older than 1.22, such as the 1.21 in Debian 13
     - `Ort::Session::GetOutputNames()` first appeared in onnxruntime 1.22; the output names are now read one at a time with `GetOutputNameAllocated`
 
+- Document when `piper_synthesize_next` returns `PIPER_DONE`
+    - Since 1.5.0 it comes back from the same call as the final chunk (`is_last = true`), and that chunk can contain audio, so a loop that stops at `PIPER_DONE` before using the chunk drops the end of the speech
+    - `piper.h` now says so and shows a loop that keeps the final chunk
+
 - Phonemize Hebrew with `HebrewPhonemizer` in `piper.train.infer_torch`
     - The dispatch had no `HEBREW` branch, so a Hebrew checkpoint was inferred from raw espeak-ng output with no error
     - The espeak-ng fallback in `infer_torch` and in the training dataset now raises `ValueError` for any phoneme type other than `espeak`, as `PiperVoice.phonemize` already does, so a type without its own branch fails instead of training or inferring on the wrong phonemes
