@@ -35,13 +35,17 @@ def main() -> None:
         "-f",
         "--output-file",
         "--output_file",
-        help="Path to output WAV file (default: stdout)",
+        help=(
+            "Path to output WAV file, or - to write WAV to stdout. "
+            "With no output option, play audio with ffplay if available "
+            "or write output.wav."
+        ),
     )
     parser.add_argument(
         "-d",
         "--output-dir",
         "--output_dir",
-        help="Path to output directory (default: cwd)",
+        help="Write one WAV file per input line to this directory",
     )
     parser.add_argument(
         "--output-dir-naming",
