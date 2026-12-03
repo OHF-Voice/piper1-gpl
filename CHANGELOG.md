@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Load CUDA and cuDNN from the `nvidia-*` pip packages with `use_cuda=True` (`--cuda`)
+    - onnxruntime's CUDA provider doesn't look in site-packages, so CUDA installed with pip (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, ...) failed to load unless its directories were added to the library path by hand
+    - `PiperVoice.load` now calls `onnxruntime.preload_dlls()` (onnxruntime 1.21 and later) before creating the session; its messages go to stderr, so they can't mix with audio written to stdout
+
 - Add a rule-table phonemizer for languages without a usable espeak-ng voice: isiXhosa (`xh`), Sesotho (`st`) and Setswana (`tn`)
     - `"phoneme_type": "rules"`, with `espeak.voice` naming the language; train with `--data.phoneme_type rules --data.espeak_voice xh`
     - One generic engine (`piper.phonemize_rules`) and one JSON table per language in `piper/rules/`: longest-match graphemes, context rules, an optional word lexicon, and tone diacritics written as the tone digits Thai and Chinese voices already use

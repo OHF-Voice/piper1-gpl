@@ -1,9 +1,11 @@
 """Phonemization and synthesis for Piper."""
 
+import contextlib
 import itertools
 import json
 import logging
 import re
+import sys
 import unicodedata
 import wave
 from dataclasses import dataclass
@@ -33,6 +35,25 @@ _MAX_WAV_VALUE = 32767.0
 _PHONEME_BLOCK_PATTERN = re.compile(r"(\[\[.*?\]\])")
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _preload_cuda_libraries() -> None:
+    """Load CUDA and cuDNN from the nvidia-* pip packages, when installed.
+
+    The CUDA provider doesn't look for them in site-packages by itself.
+    onnxruntime reports problems here with print(), so that goes to stderr,
+    where it can't mix with audio written to stdout.
+    """
+    preload_dlls = getattr(onnxruntime, "preload_dlls", None)
+    if preload_dlls is None:
+        # onnxruntime < 1.21
+        return
+
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            preload_dlls()
+    except Exception:  # pylint: disable=broad-exception-caught
+        _LOGGER.debug("Failed to preload CUDA libraries", exc_info=True)
 
 
 @dataclass
@@ -155,6 +176,7 @@ class PiperVoice:
 
         providers: list[Union[str, tuple[str, dict[str, Any]]]]
         if use_cuda:
+            _preload_cuda_libraries()
             providers = [
                 (
                     "CUDAExecutionProvider",

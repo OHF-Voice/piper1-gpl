@@ -6,7 +6,7 @@ import struct
 import sys
 import wave
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -31,6 +31,56 @@ def test_load_voice() -> None:
     assert voice.config.num_speakers == 1
     assert voice.config.phoneme_type == "espeak"
     assert voice.config.espeak_voice == "en-us"
+
+
+def test_load_voice_cuda_preloads_libraries(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test that use_cuda loads CUDA libraries first, reporting to stderr."""
+    calls: list[str] = []
+
+    def preload_dlls() -> None:
+        calls.append("preload")
+        print("Failed to load libcudnn.so.9")
+
+    def inference_session(*_args, **kwargs) -> MagicMock:
+        calls.append("session")
+        assert kwargs["providers"][0][0] == "CUDAExecutionProvider"
+        return MagicMock()
+
+    with patch(
+        "piper.voice.onnxruntime.preload_dlls", preload_dlls, create=True
+    ), patch("piper.voice.onnxruntime.InferenceSession", inference_session):
+        PiperVoice.load(_TEST_VOICE, use_cuda=True)
+
+    assert calls == ["preload", "session"]
+
+    # Nothing may reach stdout, which can carry audio (--output-raw, -f -)
+    captured = capsys.readouterr()
+    assert "libcudnn" not in captured.out
+    assert "libcudnn" in captured.err
+
+
+def test_load_voice_cuda_preload_failure() -> None:
+    """Test that a failed preload still creates the CUDA session."""
+    with patch(
+        "piper.voice.onnxruntime.preload_dlls",
+        side_effect=RuntimeError("no CUDA"),
+        create=True,
+    ), patch("piper.voice.onnxruntime.InferenceSession") as inference_session:
+        voice = PiperVoice.load(_TEST_VOICE, use_cuda=True)
+
+    assert voice.session is inference_session.return_value
+
+
+def test_load_voice_cpu_skips_cuda_preload() -> None:
+    """Test that CPU inference doesn't load CUDA libraries."""
+    with patch(
+        "piper.voice.onnxruntime.preload_dlls", create=True
+    ) as preload_dlls, patch("piper.voice.onnxruntime.InferenceSession"):
+        PiperVoice.load(_TEST_VOICE)
+
+    preload_dlls.assert_not_called()
 
 
 def test_phonemize_synthesize() -> None:
