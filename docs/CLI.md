@@ -54,6 +54,21 @@ Some other useful command-line options:
 * `--no-normalize` - disable automatic volume normalization
 * `--extra-models-dir` - directory for extra models that some voices download, like the g2pW model of Chinese voices (default: current directory)
 
+### Writing one WAV file per line
+
+Put one utterance on each line of a UTF-8 text file, then use `--output-dir`
+(`-d`) instead of `-f`:
+
+``` sh
+python3 -m piper_tts -m en_US-lessac-medium --input-file lines.txt --output-dir wavs
+```
+
+Piper creates `wavs` if needed and writes a separate WAV file for each
+non-empty line. The filenames are numeric by default; sort them numerically
+to recover the input order. `--output-dir-naming text` derives filenames
+from the input text instead, so lines that produce the same name overwrite
+one another.
+
 ### Raw Phonemes
 
 You can inject raw espeak-ng phonemes with `[[ <phonemes> ]]` blocks. For example:
