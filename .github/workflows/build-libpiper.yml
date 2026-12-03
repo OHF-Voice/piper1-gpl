@@ -3,17 +3,20 @@ name: Build libpiper
 
 on:
   workflow_dispatch:
+  # setup.py is outside libpiper/, but libpiper reads its version from it.
   push:
     branches:
       - main
     paths:
       - 'libpiper/**'
+      - 'setup.py'
       - '.github/workflows/build-libpiper.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'libpiper/**'
+      - 'setup.py'
       - '.github/workflows/build-libpiper.yml'
 
 defaults:
