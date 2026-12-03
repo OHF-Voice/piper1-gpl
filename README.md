@@ -44,6 +44,13 @@ People/projects using Piper:
 * [POTaTOS](https://www.youtube.com/watch?v=Dz95q6XYjwY)
 * [Narration Studio](https://github.com/phyce/Narration-Studio)
 * [Basic TTS](https://basictts.com/) - Simple online text-to-speech converter.
+* [QuickPiperAudiobook](https://github.com/C-Loftus/QuickPiperAudiobook/) - Create audiobooks from any text content in one command
+* [Apple Piper App](https://github.com/piper-tts-apps/piper-app-apple) - Native iOS/macOS app for offline Piper text-to-speech.
+* [asterisk-ai-voice-agent](https://github.com/ictinnovations/asterisk-ai-voice-agent) - Self-hosted AI voice agent for Asterisk phone calls, with Piper as the default local voice
+* [piper-tts-server](https://github.com/ictinnovations/piper-tts-server) - Paced, streaming Piper output for real-time voice pipelines (Asterisk AudioSocket, RTP, WebSocket)
+* [Tsubaki TTS Engine](https://github.com/MrHryhorii/SmartStack/tree/main/ONNX_Runner) - Local C#/.NET TTS server using Piper, with OpenVoice V2 voice cloning, real-time streaming, and an OpenAI-compatible API for Windows and Linux.
+* [VocaRead](https://apps.apple.com/us/app/vocaread/id6757822401) - iOS ebook reader with offline Piper voices through sherpa-onnx.
+* [ambivox](https://github.com/whispem/ambivox) - Self-hosted voice calls with live translation, speaking with Piper voices
 
 Bindings to use Piper in programming languages other than Python and C/C++:
 
