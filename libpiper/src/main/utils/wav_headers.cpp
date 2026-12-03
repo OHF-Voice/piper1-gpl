@@ -8,13 +8,13 @@ template <typename T> void writeNumber(T num, std::ostream &stream) {
 }
 } // namespace
 
-void writeWavStreamHeader(std::ostream &stream, int sample_rate) {
-  const std::size_t unspec_count = 0x7ffff000;
+void writeWavStreamHeader(std::ostream &stream, int sample_rate,
+                          std::uint32_t data_bytes) {
 
   // ChunkID
   stream.write("RIFF", 4);
   // ChunkSize = 36 + Subchunk2Size
-  writeNumber<uint32_t>(unspec_count + 36, // NOLINT(readability-magic-numbers)
+  writeNumber<uint32_t>(data_bytes + 36, // NOLINT(readability-magic-numbers)
                         stream);
   // Format
   stream.write("WAVE", 4);
@@ -39,5 +39,5 @@ void writeWavStreamHeader(std::ostream &stream, int sample_rate) {
   // Subchunk2ID
   stream.write("data", 4);
   // Subchunk2Size = NumSamples * NumChannels * BitsPerSample/8
-  writeNumber<uint32_t>(unspec_count, stream);
+  writeNumber<uint32_t>(data_bytes, stream);
 }
