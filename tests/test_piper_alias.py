@@ -31,8 +31,11 @@ def test_import_warns() -> None:
 def test_piper_tts_does_not_import_piper() -> None:
     result = _run(
         """
+        import importlib.util
         import sys
-        import piper_tts, piper_tts.voice, piper_tts.http_server
+        import piper_tts, piper_tts.voice
+        if importlib.util.find_spec("flask") is not None:  # the http extra
+            import piper_tts.http_server
         assert "piper" not in sys.modules, sorted(sys.modules)
         """,
         "-W",
