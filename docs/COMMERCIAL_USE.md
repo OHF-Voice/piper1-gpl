@@ -40,16 +40,20 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 ## Voices fine-tuned from rdh
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
-recordings. Apart from `eu_ES-antton-medium`, these voices' own datasets are
+recordings. Apart from `en_GB-northern_english_male-medium`,
+`en_US-sam-medium` and `eu_ES-antton-medium`, these voices' own datasets are
 CC0 as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
 | `nl_BE-rdh-medium` (the base itself) | CC0 |
+| `ar_JO-clartts-medium` | CC BY 4.0 |
 | `bg_BG-dimitar-medium` | CC0 |
 | `de_DE-thorsten-medium` | CC0 |
+| `en_GB-northern_english_male-medium` | CC BY-SA 4.0 |
 | `en_US-joe-medium` | CC0 |
 | `en_US-mike-medium` | CC0 |
+| `en_US-sam-medium` | Apache 2.0 |
 | `es_ES-davefx-medium` | CC0 |
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
@@ -80,27 +84,39 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | Voice | Dataset license | Notes |
 | ----- | --------------- | ----- |
 | `en_US-hifi_tts_92-medium` (the base itself) | CC BY 4.0 | |
+| `af_ZA-google-medium` | CC BY-SA 4.0 | 9 speakers |
 | `bn_BD-google-medium` | CC BY-SA 4.0, plus the [CMU Indic license][cmu] for speaker `rm` | 16 speakers. The CMU license asks you to keep its copyright notice, which is in the `MODEL_CARD` |
+| `ca_ES-upc_ona-medium` | CC BY-SA 3.0 ES | `ca_ES-upc_ona-x_low` is trained from scratch |
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
 | `de_DE-kerstin-medium` | CC0 | |
 | `en_GB-alba-medium` | CC BY 4.0 | |
+| `en_GB-aru-medium` | CC BY 4.0 | 12 speakers |
 | `en_GB-cori-medium` | CC BY 4.0 | Same reader and dataset as the base |
 | `en_GB-jenny_dioco-medium` | [Custom][jenny] | Commercial use permitted; the voice must be called "Jenny", and "Jenny (Dioco)" where practical |
+| `en_GB-vctk-medium` | CC BY 4.0 | 109 speakers |
 | `en_US-kathleen-medium` | CC0 | New quality; `en_US-kathleen-low` still descends from ryan |
 | `es_ES-sharvard-medium` | CC BY 3.0 | |
 | `et_EE-news-medium` | CC BY | 4 speakers |
 | `eu_ES-maider-medium` | CC BY 4.0 | Synthetic recordings ([see below](#synthetic-recordings)) |
 | `fr_FR-siwis-medium` | CC BY 4.0 | |
+| `fr_FR-upmc-medium` | CC BY-SA 4.0 | 2 speakers |
+| `gu_IN-google-medium` | CC BY-SA 4.0 | 35 speakers |
 | `hu_HU-anna-medium` | CC0 | |
 | `hu_HU-berta-medium` | CC0 | |
 | `it_IT-paola-medium` | CC0 | Retrained on a different recording set than the earlier paola |
+| `kn_IN-google-medium` | CC BY-SA 4.0 | 45 speakers |
 | `mr_IN-google-medium` | CC BY-SA 4.0 | 9 speakers |
+| `ne_NP-google-medium` | CC BY-SA 4.0 | 18 speakers; `ne_NP-google-x_low` is trained from scratch |
 | `nl_BE-nathalie-medium` | CC0 | |
 | `pl_PL-gosia-medium` | CC0 | |
 | `pt_BR-faber-medium` | CC0 | |
 | `pt_PT-tugão-medium` | CC0 | |
 | `ru_RU-dmitri-medium` | CC0 | |
+| `si_LK-google-medium` | CC BY-SA 4.0 | 11 speakers |
 | `sk_SK-lili-medium` | CC0 | |
+| `ta_IN-google-medium` | CC BY-SA 4.0 | 40 speakers |
+| `uk_UA-lada-medium` | Apache 2.0 | New quality; `uk_UA-lada-x_low` is trained from scratch |
+| `vi_VN-vais1000-medium` | CC BY 4.0 | |
 | `zh_CN-chaowen-medium` | CC0 | |
 
 ## Synthetic recordings
@@ -176,10 +192,28 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 * **Datasets with no documented license**, such as amy, irina and huayan.
   `fa_IR-magnoliasis` is in this group: its Kaggle dataset lists no license
   and does not say who the speaker is or where the recordings came from.
+  `en_US-arctic-medium` is in this group too, although it is now fine-tuned
+  from hifi_tts_92. Its seven original CMU ARCTIC speakers (awb, bdl, clb,
+  jmk, ksp, rms, slt) are under CMU's license, which permits commercial use,
+  but the other eleven speakers were released with no license statement.
 * **Datasets whose uploader may not hold the rights.** `es_MX-ald-medium` is now
   fine-tuned from rdh, and its dataset is labeled Unlicense. But the recordings
   look like vlog audio, and the dataset does not say whether the uploader is
-  the speaker or has the speaker's permission.
+  the speaker or has the speaker's permission. `fa_IR-amir-medium`, also now
+  fine-tuned from rdh, is the same case: Datacula labels its dataset CC0 on its
+  site and Apache 2.0 on Hugging Face, but the recordings are Amir Sooakhsh's
+  voice from the Rokh podcast, and the dataset does not say that the podcast
+  or the speaker agreed to the release.
+* **Datasets that reserve all rights.** `en_GB-alan-medium` is now fine-tuned
+  from rdh, but its recordings come from the Mimic 3 `apope` voice, whose
+  license file reads "Copyright 2022 Mycroft AI, All Rights Reserved".
+* **Licenses that restrict your customers.** The IIT Madras Indic TTS license
+  covers `hi_IN-rohan-medium` and `ml_IN-arjun-medium` (both now fine-tuned
+  from rdh), as well as `ml_IN-meera-medium` and `te_IN-maya-medium`. It is
+  royalty-free and lets you own and sell what you build from the data, but
+  whoever you sell it to may not resell, sublicense or reverse-engineer it,
+  and you must keep IIT Madras's copyright notice. Because that limits what
+  your customers can do, these voices are not listed.
 * **Permissively licensed voices whose base is not documented.** Their own
   datasets allow commercial use, but their cards do not say whether they were
   trained from scratch. Ask the person who trained them:
