@@ -66,11 +66,7 @@ def _run_infer(monkeypatch, tmp_path, phoneme_type: PhonemeType) -> list:
     monkeypatch.setattr(
         infer_torch, "EspeakPhonemizer", stub_phonemizer("EspeakPhonemizer")
     )
-    monkeypatch.setattr(
-        infer_torch.VitsModel,
-        "load_from_checkpoint",
-        lambda *args, **kwargs: _StubModel(),
-    )
+    monkeypatch.setattr(infer_torch, "load_vits_model", lambda path: _StubModel())
 
     config = json.loads((_TEST_DIR / "test_voice.onnx.json").read_text("utf-8"))
     config["phoneme_type"] = phoneme_type.value

@@ -55,7 +55,7 @@ python3 -m piper.train fit \
   --data.cache_dir /path/to/cache/dir/ \
   --data.config_path /path/to/write/config.json \
   --data.batch_size 32 \
-  --ckpt_path /path/to/finetune.ckpt  # optional but highly recommended
+  --model.warmstart_ckpt /path/to/base.ckpt  # optional but highly recommended
 ```
 
 where:
@@ -68,9 +68,11 @@ where:
 * `data.cache_dir` is a directory where training artifacts are cached (phonemes, trimmed audio, etc.)
 * `data.config_path` is the path to write the voice's JSON config file
 * `data.batch_size` is the training batch size
-* `ckpt_path` is the path to an existing [Piper checkpoint][piper-checkpoints]
+* `model.warmstart_ckpt` is the path to an existing [Piper checkpoint][piper-checkpoints] to fine-tune
 
-Using `--ckpt_path` is recommended since it will speed up training a lot, even if the checkpoint is from a different language. Only `medium` quality checkpoints are supported without [tweaking other settings][audio-config]. See [How Long To Train](#how-long-to-train) for choosing `--trainer.max_epochs`, and how it interacts with `--ckpt_path`.
+Using `--model.warmstart_ckpt` is recommended since it will speed up training a lot, even if the checkpoint is from a different language. It copies the checkpoint's weights and starts a fresh optimizer and learning rate schedule at epoch 0. Only `medium` quality checkpoints are supported without [tweaking other settings][audio-config]. See [How Long To Train](#how-long-to-train) for choosing `--trainer.max_epochs`.
+
+To resume one of your own runs, pass its checkpoint as `--ckpt_path` instead. This restores the epoch counter, optimizer and learning rate schedule, and the checkpoint's model hyperparameters override any `--model.*` flags.
 
 Run `python3 -m piper.train fit --help` for many more options.
 
