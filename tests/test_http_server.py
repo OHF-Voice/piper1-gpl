@@ -2,14 +2,17 @@
 
 import io
 import json
+import shutil
 import struct
 import sys
 import wave
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 from unittest.mock import patch
 
 import pytest
+
+from piper import PiperVoice
 
 http_server = pytest.importorskip(
     "piper.http_server", reason="Flask (the http extra) is not installed"
@@ -165,3 +168,37 @@ def test_voice_alignments(
             {"phoneme": "a", "seconds": pytest.approx(512 / 22050)},
             {"phoneme": "$", "seconds": pytest.approx(256 / 22050)},
         ]
+
+
+@pytest.mark.parametrize("extra_models_dir", [None, "extra"])
+def test_extra_models_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra_models_dir: Optional[str]
+) -> None:
+    """Default and lazily loaded voices download extra models to the same dir."""
+    for name in ("default", "alternate"):
+        shutil.copy(_TEST_VOICE, tmp_path / f"{name}.onnx")
+        shutil.copy(f"{_TEST_VOICE}.json", tmp_path / f"{name}.onnx.json")
+
+    voices: List[PiperVoice] = []
+    load = http_server.PiperVoice.load
+
+    def load_voice(*args, **kwargs) -> PiperVoice:
+        voices.append(load(*args, **kwargs))
+        return voices[-1]
+
+    argv = ["piper.http_server", "-m", "default", "--data-dir", str(tmp_path)]
+    if extra_models_dir:
+        argv += ["--extra-models-dir", str(tmp_path / extra_models_dir)]
+
+    monkeypatch.setattr(http_server.PiperVoice, "load", load_voice)
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.chdir(tmp_path)
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    with run.call_args.args[0].test_client() as client:
+        response = client.post("/synthesize", json={"text": "a", "voice": "alternate"})
+    assert response.status_code == 200
+
+    expected_dir = tmp_path / (extra_models_dir or "")
+    assert [voice.download_dir for voice in voices] == [expected_dir, expected_dir]

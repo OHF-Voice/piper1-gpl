@@ -7,7 +7,7 @@ import sys
 import wave
 from pathlib import Path
 from types import SimpleNamespace
-from typing import BinaryIO, Literal, Union
+from typing import BinaryIO, Literal, Optional, Union
 
 import pytest
 
@@ -124,3 +124,32 @@ def test_version_not_installed(
 
     assert exit_info.value.code == 0
     assert capsys.readouterr().out == "piper unknown\n"
+
+
+@pytest.mark.parametrize("extra_models_dir", [None, "extra"])
+def test_extra_models_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra_models_dir: Optional[str]
+) -> None:
+    """Voices download extra models to --extra-models-dir, else the current dir."""
+    voices: list[piper_main.PiperVoice] = []
+    load = piper_main.PiperVoice.load
+
+    def load_voice(*args, **kwargs) -> piper_main.PiperVoice:
+        voices.append(load(*args, **kwargs))
+        return voices[-1]
+
+    argv = ["piper", "-m", str(_TESTS_DIR / "test_voice.onnx")]
+    argv += ["-f", str(tmp_path / "out.wav")]
+    if extra_models_dir:
+        argv += ["--extra-models-dir", str(tmp_path / extra_models_dir)]
+
+    monkeypatch.setattr(piper_main.PiperVoice, "load", load_voice)
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a"))
+    monkeypatch.chdir(tmp_path)
+
+    main()
+
+    assert [voice.download_dir for voice in voices] == [
+        tmp_path / (extra_models_dir or "")
+    ]

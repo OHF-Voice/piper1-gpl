@@ -52,6 +52,7 @@ Some other useful command-line options:
 * `--sentence-silence` - add seconds of silence to all but the last sentence
 * `--volume` - adjust volume multiplier (default: 1.0)
 * `--no-normalize` - disable automatic volume normalization
+* `--extra-models-dir` - directory for extra models that some voices download, like the g2pW model of Chinese voices (default: current directory)
 
 ### Raw Phonemes
 

@@ -20,6 +20,7 @@ python3 -m piper.http_server -m en_US-lessac-medium
 
 This will start an HTTP server on port 5000 (use `--host` and `--port` to override).
 If you have voices in a different directory, use `--data-dir <DIR>`
+Some voices download extra models, like the g2pW model of Chinese voices, to the current directory; use `--extra-models-dir <DIR>` to keep them elsewhere.
 
 ## Web Interface
 

@@ -64,6 +64,14 @@ def main() -> None:
         "--download_dir",
         help="Path to download voices (default: first data dir)",
     )
+    parser.add_argument(
+        "--extra-models-dir",
+        "--extra_models_dir",
+        help=(
+            "Directory for extra models that voices download, like the Chinese "
+            "g2pW model (default: current directory)"
+        ),
+    )
     #
     parser.add_argument(
         "--debug", action="store_true", help="Print DEBUG messages to console"
@@ -99,7 +107,10 @@ def main() -> None:
 
     # Load voice
     default_voice = PiperVoice.load(
-        model_path, use_cuda=args.cuda, include_alignments=True
+        model_path,
+        use_cuda=args.cuda,
+        include_alignments=True,
+        download_dir=args.extra_models_dir,
     )
     loaded_voices: Dict[str, PiperVoice] = {default_model_id: default_voice}
 
@@ -302,7 +313,10 @@ def main() -> None:
                 if maybe_model_path.exists():
                     _LOGGER.debug("Loading voice %s", model_id)
                     voice = PiperVoice.load(
-                        maybe_model_path, use_cuda=args.cuda, include_alignments=True
+                        maybe_model_path,
+                        use_cuda=args.cuda,
+                        include_alignments=True,
+                        download_dir=args.extra_models_dir,
                     )
                     loaded_voices[model_id] = voice
                     break
