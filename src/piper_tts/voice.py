@@ -10,14 +10,14 @@ import unicodedata
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Tuple, Union
+from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import onnxruntime
 
 from .config import PhonemeType, PiperConfig, SynthesisConfig
 from .const import BOS, EOS, PAD
-from .phoneme_ids import phonemes_to_ids
+from .phoneme_ids import DEFAULT_PHONEME_ID_MAP, phonemes_to_ids
 from .phonemize_espeak import (
     ESPEAK_DATA_DIR,
     ESPEAK_LOCK,
@@ -474,18 +474,35 @@ class PiperVoice:
                 # Create phoneme/audio alignments by determining the phoneme ids
                 # produced by each phoneme (including the next PAD), and then
                 # summing the audio sample counts for those phoneme ids.
-                pad_ids = self.config.phoneme_id_map.get(PAD, [])
+                group_end_phonemes: Optional[set[str]] = None
+                if self.config.phoneme_type == PhonemeType.PINYIN:
+                    from .phonemize_chinese import GROUP_END_PHONEMES, PHONEME_TO_ID
+
+                    group_end_phonemes = GROUP_END_PHONEMES
+                    phoneme_id_map: Mapping[str, Sequence[int]] = (
+                        self.config.phoneme_id_map or PHONEME_TO_ID
+                    )
+                else:
+                    phoneme_id_map = (
+                        self.config.phoneme_id_map or DEFAULT_PHONEME_ID_MAP
+                    )
+
+                pad_ids = phoneme_id_map.get(PAD, [])
                 phoneme_id_idx = 0
                 phoneme_alignments = []
                 alignment_failed = False
                 for phoneme in itertools.chain([BOS], phonemes, [EOS]):
-                    expected_ids = self.config.phoneme_id_map.get(phoneme, [])
+                    expected_ids = phoneme_id_map.get(phoneme, [])
 
                     ids_to_check: Sequence[int]
-                    if phoneme not in self.config.phoneme_id_map:
+                    if phoneme not in phoneme_id_map:
                         # phonemes_to_ids skips it (and its PAD) with a warning
                         ids_to_check = []
-                    elif phoneme != EOS:
+                    elif (
+                        phoneme in group_end_phonemes
+                        if group_end_phonemes is not None
+                        else phoneme != EOS
+                    ):
                         ids_to_check = list(itertools.chain(expected_ids, pad_ids))
                     else:
                         ids_to_check = expected_ids
