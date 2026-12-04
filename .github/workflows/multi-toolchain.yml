@@ -1,0 +1,76 @@
+---
+# Project Multi Toolchain workflow.
+
+name: Multi Toolchain
+
+"on":
+  workflow_dispatch:
+    inputs:
+      # Fixed preset for coverage builds: gnu-coverage
+      gnu_coverage:
+        description: 'GNU coverage build and report'
+        type: boolean
+        default: false
+      gnu:
+        description: 'GNU: GNU x86_64 native'
+        type: boolean
+        default: true
+      ga:
+        description: 'GA: GNU aarch64 cross'
+        type: boolean
+        default: false
+      gw:
+        description: 'GW: MinGW x86_64 cross'
+        type: boolean
+        default: false
+      mingw:
+        description: 'MinGW: MinGW x86_64 wine'
+        type: boolean
+        default: false
+      msvc:
+        description: 'MSVC: MSVC x86_64 wine'
+        type: boolean
+        default: false
+      # Flips argument to the 'build.py' script from '--workflow' to '-mb'.
+      build-only:
+        description: 'Build only, no testing and packaging'
+        type: boolean
+        default: true
+      # Determines the preset name build type part for the previous toolchain selections.
+      # like: <toolchain>-<build-type>
+      build-type:
+        description: 'Build type'
+        type: choice
+        default: release
+        options: [release, debug]
+
+jobs:
+  manual:
+    name: >-
+      ${{ format('{0}', inputs.build-only) == 'true' && 'Build' || 'Workflow' }},
+      ${{ inputs.build-type }}, ${{ inputs.qt-version }}
+    # A called workflow can not get more permissions than the caller grants.
+    permissions:
+      contents: read
+      pull-requests: write
+    # Replace the repository reference and pin the workflow to the desired release tag when appropriate.
+    uses: scanframe-org/sf-workflows/.github/workflows/multi-toolchain.yml@latest
+    secrets: inherit
+    with:
+      gnu: ${{ inputs.gnu }}
+      ga: ${{ inputs.ga }}
+      gw: ${{ inputs.gw }}
+      mingw: ${{ inputs.mingw }}
+      msvc: ${{ inputs.msvc }}
+      build-only: ${{ inputs.build-only }}
+      build-type: ${{ inputs.build-type }}
+      gnu_coverage: ${{ inputs.gnu_coverage }}
+      # Allow the repository to pin the cmake/lib submodule to a specific branch.
+      cmake-lib-tag: ${{ vars.SF_CMAKE_LIB_TAG || 'latest' }}
+      # Arguments to the build.py and project subcommand (empty to skip).
+      cmake-lib-args: >-
+        ${{ vars.SF_CMAKE_LIB_ARGS ||
+        '--embed --no-qt
+        -D PIPER_LIB_ONLY:BOOL=ON
+        -D PIPER_BUILD_TESTS:BOOL=ON
+        -D PIPER_USE_GIT_CLONE:BOOL=OFF' }}

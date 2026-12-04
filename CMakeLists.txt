@@ -4,6 +4,28 @@
 cmake_minimum_required(VERSION 3.26)
 project(piper LANGUAGES C CXX)
 
+# Set the C++ standard to 17 for all projects which is required for the SfCompiler package.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD 17)
+
+# When using this directory as the root for a C++ project only.
+# It includes libpiper only when it is fetched with the 'FetchContent' cmake module
+# which in that case the 'PROJECT_IS_TOP_LEVEL' variable is 'OFF'.
+# This makes setting the 'SOURCE_SUBDIR' variable to 'libpiper' unnecessary.
+# For using the this directory as a C++ root project set the variable to 'ON'.
+option(PIPER_LIB_ONLY "Force root project to build C++ libpiper only" OFF)
+
+if(NOT PROJECT_IS_TOP_LEVEL OR PIPER_LIB_ONLY)
+    # Set variable to propagate the toplevel to the libpiper subproject.
+    set(PIPER_IS_TOP_LEVEL "${PROJECT_IS_TOP_LEVEL}")
+    # Testing must be enabled at the top-level project otherwise CTest will not work.
+    if (PIPER_IS_TOP_LEVEL AND PIPER_BUILD_TESTS)
+        enable_testing()
+    endif()
+    add_subdirectory(libpiper)
+    return()
+endif()
+
 include(ExternalProject)
 
 # scikit-build-core will forward Python_* variables

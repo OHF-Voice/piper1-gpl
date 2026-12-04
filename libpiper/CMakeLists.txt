@@ -1,6 +1,18 @@
 # Builds libpiper
 cmake_minimum_required(VERSION 3.26)
+
+# Include cmake modules from directory 'cmake'.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+
+# Save time and space (150MB) by downloading archives instead of cloning them.
+option(PIPER_USE_GIT_CLONE "Clone external dependencies using Git instead of downloading an archive" ON)
+
 project(piper LANGUAGES C CXX)
+
+# When this file is not added as sub project.
+if (PROJECT_IS_TOP_LEVEL)
+    set(PIPER_IS_TOP_LEVEL "ON")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,11 +22,25 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
+include(PiperHelper)
 include(ExternalProject)
 
 # Install location for espeak-ng
-set(ESPEAKNG_BUILD_DIR ${CMAKE_BINARY_DIR}/espeak_ng)
-set(ESPEAKNG_INSTALL_DIR ${CMAKE_BINARY_DIR}/espeak_ng-install)
+if (NOT ESPEAKNG_BUILD_DIR)
+	set(ESPEAKNG_BUILD_DIR ${CMAKE_BINARY_DIR}/espeak_ng)
+endif ()
+if (NOT ESPEAKNG_INSTALL_DIR)
+	set(ESPEAKNG_INSTALL_DIR ${CMAKE_BINARY_DIR}/espeak_ng-install)
+endif ()
+set(ESPEAKNG_DATA_SRC ${ESPEAKNG_INSTALL_DIR}/share/espeak-ng-data)
+
+# Separate native and cross build trees so CMake does not reuse incompatible platform state.
+if(CMAKE_CROSSCOMPILING)
+    set(ESPEAKNG_BUILD_MODE "target")
+else()
+    set(ESPEAKNG_BUILD_MODE "native")
+endif()
+set(ESPEAKNG_BINARY_DIR ${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external-${ESPEAKNG_BUILD_MODE}-build)
 
 # ucd-tools is built (not installed) by espeak-ng, so we reference its static
 # library directly from the build tree. Multi-config generators (e.g. Visual
@@ -29,7 +55,8 @@ else()
     set(UCD_CONFIG_SUBDIR "")
 endif()
 
-set(UCD_TOOLS_DIR ${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external-build/src/ucd-tools)
+# Use the same mode-specific build tree as espeak-ng so native and cross builds link against their own ucd-tools library.
+set(UCD_TOOLS_DIR ${ESPEAKNG_BINARY_DIR}/src/ucd-tools)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     # MSVC emits .lib files (espeak-ng is re-exported from piper.dll)
@@ -77,12 +104,40 @@ endforeach()
 file(WRITE "${path}" "${content}")
 ]=])
 
+# Clear cached cross-compilation settings to prevent a prior target
+# configuration from affecting a native build.
+set(ESPEAKNG_CMAKE_ARGS
+    -U CMAKE_SYSTEM_NAME
+    -U CMAKE_TOOLCHAIN_FILE
+)
+# Apply the target toolchain only when the parent build is cross-compiling.
+if(CMAKE_CROSSCOMPILING)
+    list(APPEND ESPEAKNG_CMAKE_ARGS
+        -DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}
+        -DCMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}
+    )
+endif()
+
+
+if(PIPER_USE_GIT_CLONE)
+    set(ESPEAK_NG_DOWNLOAD
+        GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
+        GIT_TAG 212928b394a96e8fd2096616bfd54e17845c48f6  # 2025-Mar-22
+    )
+else()
+    set(ESPEAK_NG_DOWNLOAD
+        URL https://github.com/espeak-ng/espeak-ng/archive/212928b394a96e8fd2096616bfd54e17845c48f6.tar.gz
+        URL_HASH SHA256=1f201cabc73e569a7cb434d40d3b30980f923010f8ecd4d1c4ae94691ac2888a
+    )
+endif()
+
 ExternalProject_Add(espeak_ng_external
-    GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
-    GIT_TAG 212928b394a96e8fd2096616bfd54e17845c48f6  # 2025-Mar-22
+    ${ESPEAK_NG_DOWNLOAD}
     PREFIX ${ESPEAKNG_BUILD_DIR}
+    BINARY_DIR ${ESPEAKNG_BINARY_DIR}
     PATCH_COMMAND ${CMAKE_COMMAND} -DESPEAKNG_SOURCE_DIR=<SOURCE_DIR> -P ${ESPEAKNG_PATCH_SCRIPT}
     CMAKE_ARGS
+        ${ESPEAKNG_CMAKE_ARGS}
         -DCMAKE_INSTALL_PREFIX=${ESPEAKNG_INSTALL_DIR}
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DBUILD_SHARED_LIBS:BOOL=OFF
@@ -107,6 +162,41 @@ ExternalProject_Add(espeak_ng_external
         ${UCD_STATIC_LIB}
     UPDATE_DISCONNECTED TRUE
 )
+
+if(CMAKE_CROSSCOMPILING)
+    find_program(ESPEAKNG_HOST_C_COMPILER NAMES cc gcc NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+    find_program(ESPEAKNG_HOST_CXX_COMPILER NAMES c++ g++ NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+
+    ExternalProject_Add(espeak_ng_host_data_external
+        DEPENDS espeak_ng_external
+        SOURCE_DIR ${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external
+        BINARY_DIR ${ESPEAKNG_BUILD_DIR}/host-data-build
+        DOWNLOAD_COMMAND ""
+        UPDATE_COMMAND ""
+        PATCH_COMMAND ""
+        CMAKE_GENERATOR ${CMAKE_GENERATOR}
+        CMAKE_ARGS
+            -DCMAKE_C_COMPILER:FILEPATH=${ESPEAKNG_HOST_C_COMPILER}
+            -DCMAKE_CXX_COMPILER:FILEPATH=${ESPEAKNG_HOST_CXX_COMPILER}
+            -DCMAKE_INSTALL_PREFIX=${ESPEAKNG_BUILD_DIR}/host-data-install
+            -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+            -DBUILD_SHARED_LIBS:BOOL=OFF
+            -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
+            -DUSE_ASYNC:BOOL=OFF
+            -DUSE_MBROLA:BOOL=OFF
+            -DUSE_LIBSONIC:BOOL=OFF
+            -DUSE_LIBPCAUDIO:BOOL=OFF
+            -DUSE_KLATT:BOOL=OFF
+            -DUSE_SPEECHPLAYER:BOOL=OFF
+            -DEXTRA_cmn:BOOL=ON
+            -DEXTRA_ru:BOOL=ON
+            -DENABLE_TESTS:BOOL=OFF
+            "-DCMAKE_C_FLAGS=-D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
+            "-DCMAKE_CXX_FLAGS=-D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target data
+        INSTALL_COMMAND ${CMAKE_COMMAND} -E copy_directory <BINARY_DIR>/espeak-ng-data ${ESPEAKNG_DATA_SRC}
+    )
+endif()
 
 include_directories(
     ${ESPEAKNG_INSTALL_DIR}/include
@@ -149,13 +239,26 @@ else()
         ${OPENJTALK_LIB_DIR}/${OPENJTALK_CONFIG_SUBDIR}libopenjtalk.a)
 endif()
 
+if(PIPER_USE_GIT_CLONE)
+    set(OPENJTALK_DOWNLOAD
+        GIT_REPOSITORY https://github.com/tsukumijima/open_jtalk.git
+        # master as of 2026-09-12; re-pin deliberately on update
+        GIT_TAG 4a1ef70897689d2ee6b8f9be35454a3a4b15b289
+    )
+else()
+    set(OPENJTALK_DOWNLOAD
+        URL https://github.com/tsukumijima/open_jtalk/archive/4a1ef70897689d2ee6b8f9be35454a3a4b15b289.tar.gz
+        URL_HASH SHA256=aede59240df519019d344b0501d50230b566bdb97f795ee4f51b8a0930ed3754
+    )
+endif()
+
 ExternalProject_Add(openjtalk_external
-    GIT_REPOSITORY https://github.com/tsukumijima/open_jtalk.git
-    # master as of 2026-09-12; re-pin deliberately on update
-    GIT_TAG 4a1ef70897689d2ee6b8f9be35454a3a4b15b289
+    ${OPENJTALK_DOWNLOAD}
     PREFIX ${OPENJTALK_BUILD_DIR}
     SOURCE_SUBDIR src
     CMAKE_ARGS
+        -DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}
+        -DCMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}
         -DCMAKE_INSTALL_PREFIX=${OPENJTALK_BUILD_DIR}/install
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DBUILD_SHARED_LIBS:BOOL=OFF
@@ -190,42 +293,6 @@ set(OPENJTALK_INCLUDE_DIRS
 # ---- onnxruntime ---
 
 find_package(onnxruntime QUIET)
-
-# Download url to path unless it is already there. Fails on an HTTP error
-# instead of saving the error page, and checks sha256 (when not empty) for a
-# fresh download and for one left from an earlier configure.
-function(piper_download url path sha256)
-    if(EXISTS "${path}")
-        if(NOT sha256)
-            return()
-        endif()
-
-        file(SHA256 "${path}" existing_sha256)
-        string(TOLOWER "${sha256}" expected_sha256)
-        if(existing_sha256 STREQUAL expected_sha256)
-            return()
-        endif()
-
-        message(STATUS "${path} does not match its SHA256; downloading it again")
-        file(REMOVE "${path}")
-    endif()
-
-    set(hash_args "")
-    if(sha256)
-        set(hash_args EXPECTED_HASH "SHA256=${sha256}")
-    endif()
-
-    message(STATUS "Downloading ${url}")
-    file(DOWNLOAD "${url}" "${path}.part" STATUS download_status TLS_VERIFY ON ${hash_args})
-    list(GET download_status 0 download_code)
-    if(NOT download_code EQUAL 0)
-        list(GET download_status 1 download_message)
-        file(REMOVE "${path}.part")
-        message(FATAL_ERROR "Failed to download ${url}: ${download_message}")
-    endif()
-
-    file(RENAME "${path}.part" "${path}")
-endfunction()
 
 # Without a system onnxruntime or -DONNXRUNTIME_DIR, download a prebuilt one
 # into <root>/lib/onnxruntime-<platform>-<version>/, with include/ and lib/
@@ -296,7 +363,7 @@ if(NOT TARGET onnxruntime::onnxruntime AND NOT DEFINED ONNXRUNTIME_DIR)
             # A .zip or .tgz laid out like Microsoft's release archives, which
             # extracts to a directory like lib/onnxruntime-linux-x64-1.22.0/
             set(ONNXRUNTIME_FILENAME "${ONNXRUNTIME_PREFIX}.${ONNXRUNTIME_EXT}")
-            piper_download("${ONNXRUNTIME_URL}" "${ONNXRUNTIME_DOWNLOAD_DIR}/${ONNXRUNTIME_FILENAME}" "${ONNXRUNTIME_SHA256}")
+            PiperHelper_download("${ONNXRUNTIME_URL}" "${ONNXRUNTIME_DOWNLOAD_DIR}/${ONNXRUNTIME_FILENAME}" "${ONNXRUNTIME_SHA256}")
             file(ARCHIVE_EXTRACT INPUT "${ONNXRUNTIME_DOWNLOAD_DIR}/${ONNXRUNTIME_FILENAME}" DESTINATION "${CMAKE_CURRENT_LIST_DIR}/lib")
         else()
             # Microsoft's NuGet package: one archive for every platform, with
@@ -307,7 +374,7 @@ if(NOT TARGET onnxruntime::onnxruntime AND NOT DEFINED ONNXRUNTIME_DIR)
             if(NOT ONNXRUNTIME_SHA256)
                 message(WARNING "No SHA256 for onnxruntime ${ONNXRUNTIME_VERSION}; set ONNXRUNTIME_SHA256 to verify the download")
             endif()
-            piper_download("${ONNXRUNTIME_NUGET_URL}" "${ONNXRUNTIME_DOWNLOAD_DIR}/${ONNXRUNTIME_FILENAME}" "${ONNXRUNTIME_SHA256}")
+            PiperHelper_download("${ONNXRUNTIME_NUGET_URL}" "${ONNXRUNTIME_DOWNLOAD_DIR}/${ONNXRUNTIME_FILENAME}" "${ONNXRUNTIME_SHA256}")
 
             set(nuget_dir "${ONNXRUNTIME_DOWNLOAD_DIR}/nuget-${ONNXRUNTIME_VERSION}")
             set(native_dir "${nuget_dir}/runtimes/${ONNXRUNTIME_RID}/native")
@@ -344,23 +411,39 @@ if(NOT TARGET onnxruntime::onnxruntime AND NOT DEFINED ONNXRUNTIME_DIR)
 endif()
 
 if(DEFINED ONNXRUNTIME_DIR)
-    find_library(ONNXRUNTIME_LIB NAMES onnxruntime PATHS ${ONNXRUNTIME_DIR}/lib REQUIRED)
+    find_library(ONNXRUNTIME_LIB NAMES onnxruntime PATHS ${ONNXRUNTIME_DIR}/lib NO_CMAKE_FIND_ROOT_PATH REQUIRED)
     add_library(onnxruntime::onnxruntime UNKNOWN IMPORTED)
     set_target_properties(onnxruntime::onnxruntime PROPERTIES
         IMPORTED_LOCATION ${ONNXRUNTIME_LIB}
         INTERFACE_INCLUDE_DIRECTORIES ${ONNXRUNTIME_DIR}/include
     )
+    if (WIN32)
+        get_filename_component(ONNXRUNTIME_LIB_DIR ${ONNXRUNTIME_LIB} DIRECTORY)
+        cmake_path(REPLACE_EXTENSION ONNXRUNTIME_LIB LAST_ONLY "dll" OUTPUT_VARIABLE ONNXRUNTIME_DLL)
+    endif()
 endif()
 
 # ---- linting ----
+
 include(ClangTidy.cmake)
+
 # ---- libpiper ---
 
-add_library(piper SHARED
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/piper.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/chinese_phonemizer.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/japanese_phonemizer.cpp
+add_library(piper SHARED)
+PiperHelper_AddForCoverage(piper)
+target_sources(piper
+    PUBLIC
+    include/piper.h
+    include/chinese_phonemizer.h
+    include/json.hpp
+    include/piper_impl.hpp
+    PRIVATE
+    src/piper.cpp
+    src/chinese_phonemizer.cpp
+    src/japanese_phonemizer.cpp
+    src/japanese_phonemizer.h
 )
+
 enable_clang_tidy(piper)
 
 add_dependencies(piper espeak_ng_external openjtalk_external)
@@ -376,11 +459,61 @@ target_link_libraries(piper
     onnxruntime::onnxruntime
 )
 
+# ---- libpiper static ---
+
+add_library(piper-static STATIC)
+PiperHelper_AddForCoverage(piper-static)
+target_sources(piper-static
+    PUBLIC
+    include/piper.h
+    PRIVATE
+    include/chinese_phonemizer.h
+    include/json.hpp
+    include/piper_impl.hpp
+    src/piper.cpp
+    src/chinese_phonemizer.cpp
+    src/japanese_phonemizer.cpp
+    src/japanese_phonemizer.h
+)
+
+# Prevent dll-exports on WIN32 builds.
+target_compile_definitions(piper-static PUBLIC BUILDING_LIBPIPER_STATIC)
+add_library(piper::static ALIAS piper-static)
+
+add_dependencies(piper-static espeak_ng_external openjtalk_external)
+if(CMAKE_CROSSCOMPILING)
+    # Ensure host-generated data is available before cross-compiled CLI tests run.
+    add_dependencies(piper-static espeak_ng_host_data_external)
+endif()
+target_include_directories(piper-static
+    PRIVATE
+    ${ESPEAKNG_INSTALL_DIR}/include
+    ${OPENJTALK_INCLUDE_DIRS}
+    ${ONNXRUNTIME_DIR}/include
+    PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_directories(piper-static
+    PUBLIC
+    ${ONNXRUNTIME_DIR}/lib
+)
+target_link_libraries(piper-static
+    PRIVATE
+    ${ESPEAKNG_STATIC_LIB}
+    ${UCD_STATIC_LIB}
+    ${OPENJTALK_STATIC_LIB}
+    onnxruntime::onnxruntime
+)
+
 # ---- piper exe ---
+
+# Set folder for IDE when supported.
+set(CMAKE_FOLDER "Piper Utilities")
 add_subdirectory(src/main)
+unset(CMAKE_FOLDER)
 
 # ---- version
-file(READ ${CMAKE_SOURCE_DIR}/../setup.py SETUP_PY_CONTENTS)
+file(READ ${CMAKE_CURRENT_LIST_DIR}/../setup.py SETUP_PY_CONTENTS)
 string(REGEX MATCH "version=\"([0-9]+\\.[0-9]+\\.[0-9]+)\"" _ ${SETUP_PY_CONTENTS})
 set(PIPER_VERSION ${CMAKE_MATCH_1})
 
@@ -442,7 +575,16 @@ if(DEFINED ONNXRUNTIME_DIR)
 endif()
 
 # Copy espeak-ng-data
-set(ESPEAKNG_DATA_SRC ${CMAKE_BINARY_DIR}/espeak_ng-install/share/espeak-ng-data)
+if(CMAKE_CROSSCOMPILING)
+    install(CODE "
+        if(NOT EXISTS \"${ESPEAKNG_DATA_SRC}/phondata\")
+            execute_process(
+                COMMAND \"${CMAKE_COMMAND}\" --build \"${CMAKE_BINARY_DIR}\" --target espeak_ng_host_data_external
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+        endif()
+    ")
+endif()
 
 install(
     DIRECTORY ${ESPEAKNG_DATA_SRC}
@@ -460,37 +602,50 @@ endif()
 # ----------------
 # Testing
 # ----------------
+
 option(PIPER_BUILD_TESTS "Build piper tests" OFF)
 
 if(PIPER_BUILD_TESTS)
     enable_testing()
+    set(CMAKE_FOLDER "Piper Tests")
     add_subdirectory(tests)
+    unset(CMAKE_FOLDER)
 endif()
 
-
+# Optional subdirectory to add tests/apps during development or dynamically by workflows.
+if((PIPER_IS_TOP_LEVEL) AND EXISTS ${CMAKE_CURRENT_LIST_DIR}/tests/app)
+    add_subdirectory(tests/app)
+endif()
 
 # ---- clang format ---
-find_program(CLANG_FORMAT clang-format)
 
-set(CLANG_FORMAT_ARGS "-i" CACHE STRING "Arguments for clang-format")
+# Do not propagate the format target when piper is imported with FetchContent.
+if(PIPER_IS_TOP_LEVEL)
 
-if(CLANG_FORMAT)
-    file(GLOB_RECURSE FORMAT_SOURCES
-        "src/*.cpp"
-        "src/*.h"
-        "src/*.hpp"
-        "tests/*.cpp"
-        "tests/*.h"
-        "tests/*.hpp"
-        "include/piper.h"
-        "include/piper_impl.hpp"
-    )
+    find_program(CLANG_FORMAT clang-format)
 
-    add_custom_target(format
-        COMMAND ${CLANG_FORMAT} ${CLANG_FORMAT_ARGS} ${FORMAT_SOURCES}
-        COMMENT "Formatting C/C++ files with clang-format"
-    )
-    message(STATUS "Added 'format' target to run clang-format.")
-else()
-    message(WARNING "clang-format not found. The 'format' target will not be available.")
+    set(CLANG_FORMAT_ARGS "-i" CACHE STRING "Arguments for clang-format")
+
+    if(CLANG_FORMAT)
+        file(GLOB_RECURSE FORMAT_SOURCES
+            "src/*.cpp"
+            "src/*.h"
+            "src/*.hpp"
+            "tests/*.cpp"
+            "tests/*.h"
+            "tests/*.hpp"
+            "include/piper.h"
+            "include/piper_impl.hpp"
+        )
+        # Set folder for IDE when supported.
+        set(CMAKE_FOLDER "Piper Utilities")
+        add_custom_target(format
+            COMMAND ${CLANG_FORMAT} ${CLANG_FORMAT_ARGS} ${FORMAT_SOURCES}
+            COMMENT "Formatting C/C++ files with clang-format"
+        )
+        unset(CMAKE_FOLDER)
+        message(STATUS "Added 'format' target to run clang-format.")
+    else()
+        message(WARNING "clang-format not found. The 'format' target will not be available.")
+    endif()
 endif()

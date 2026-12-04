@@ -17,18 +17,18 @@ if(NOT GTest_FOUND)
     FetchContent_MakeAvailable(googletest)
 endif()
 
-include(DownloadModel.cmake)
+include(PiperHelper)
 
-download_piper_model(VOICE "en/en_US/lessac/medium/en_US-lessac-medium"
+PiperHelper_DownloadModel(VOICE "en/en_US/lessac/medium/en_US-lessac-medium"
                      OUTPUT_DIR EN_MODEL_DIR)
 
-download_piper_model(VOICE "uk/uk_UA/ukrainian_tts/medium/uk_UA-ukrainian_tts-medium"
+PiperHelper_DownloadModel(VOICE "uk/uk_UA/ukrainian_tts/medium/uk_UA-ukrainian_tts-medium"
                      OUTPUT_DIR TEXT_MODEL_DIR)
 
-download_piper_model(VOICE "zh/zh_CN/chaowen/medium/zh_CN-chaowen-medium"
+PiperHelper_DownloadModel(VOICE "zh/zh_CN/chaowen/medium/zh_CN-chaowen-medium"
                      OUTPUT_DIR ZH_MODEL_DIR)
 
-download_g2pw_data(OUTPUT_DIR G2PW_MODEL_DIR)
+PiperHelper_DownloadG2pwData(OUTPUT_DIR G2PW_MODEL_DIR)
 
 # Split the English voice for the streaming tests. This needs Python with the
 # onnx package; without it the streaming tests are skipped.
@@ -83,11 +83,22 @@ target_compile_definitions(piper_test
     PRIVATE "G2PW_TEST_DATA_DIR=\"${G2PW_MODEL_DIR}\""
 )
 
-target_link_libraries(piper_test
-    PRIVATE piper
-    PRIVATE GTest::gtest_main
-    PRIVATE main_utils
+# Explicitly list GTest::gtest before mingwex and ucrtbase so GNU ld resolves
+# UCRT exit wrappers (__imp_quick_exit / __imp__Exit) pulled in by GoogleTest.
+target_link_libraries(piper_test PRIVATE
+    piper
+    GTest::gtest_main
+    # Explicitly needed here since quick_exit() fails to link using gMinGW.
+    GTest::gtest
+    main_utils
 )
+
+if (WIN32 AND MINGW)
+    target_link_libraries(piper_test PRIVATE
+        mingwex
+        ucrtbase
+    )
+endif()
 
 target_link_directories(piper_test PUBLIC
     ${ONNXRUNTIME_DIR}/lib
@@ -110,7 +121,20 @@ include(GoogleTest)
 get_target_property(PIPER_BINARY_DIR piper BINARY_DIR)
 get_target_property(PIPER_EXE_BINARY_DIR piper_exe BINARY_DIR)
 
+# When executing Windows executables from Wine the PATH breaks the test and is unable to find the required DLL's.
+# Under Linux the PATH separator is not a semicolon (;) but a colon (:) and due to the RUNPATH setting
+# the PATH is not need all together.
+if (EXISTS "Z:/proc/thread-self" OR LINUX)
+    set(_GtestEnv "")
+else()
+    set(_GtestEnv "PATH=${PIPER_EXE_BINARY_DIR}/$<CONFIG>;${PIPER_BINARY_DIR}/$<CONFIG>;${ONNXRUNTIME_DIR}/lib;$ENV{PATH}")
+endif()
+
 gtest_discover_tests(piper_test
     DISCOVERY_MODE PRE_TEST
-    PROPERTIES ENVIRONMENT "PATH=${PIPER_EXE_BINARY_DIR}/$<CONFIG>;${PIPER_BINARY_DIR}/$<CONFIG>;${ONNXRUNTIME_DIR}/lib;$ENV{PATH}"
+    PROPERTIES
+    ENVIRONMENT "${_GtestEnv}"
+    # Needed for generating the coverage report test as the required last test.
+    FIXTURES_REQUIRED "${SF_COVERAGE_FIXTURES}"
 )
+
