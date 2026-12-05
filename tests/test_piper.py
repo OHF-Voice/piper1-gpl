@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from piper_tts import PiperVoice, SynthesisConfig
+from piper_tts.config import PhonemeType
 from piper_tts.const import BOS, EOS, PAD
 from piper_tts.phonemize_espeak import EspeakPhonemizer
 
@@ -750,6 +751,89 @@ def test_synthesize_alignment_missing_phoneme() -> None:
         ("̃", [], 0),
         ("b", [15, 0], 512),
         (EOS, [2], 256),
+    ]
+
+
+def test_synthesize_alignment_pinyin() -> None:
+    """Test phoneme alignments for pinyin voices with group-end padding."""
+    phonemize_chinese = pytest.importorskip("piper_tts.phonemize_chinese")
+    id_map = phonemize_chinese.PHONEME_TO_ID
+
+    voice = PiperVoice.load(_TEST_VOICE)
+    voice.config.phoneme_type = PhonemeType.PINYIN
+    voice.config.phoneme_id_map = id_map
+
+    def phoneme_ids_to_audio(phoneme_ids, *args, **kwargs):
+        return np.zeros(256 * len(phoneme_ids)), np.full(len(phoneme_ids), 256)
+
+    phonemes = ["n", "i", "3", "h", "ao", "3", "。"]
+    with patch.object(voice, "phonemize", return_value=[phonemes]):
+        with patch.object(voice, "phoneme_ids_to_audio", phoneme_ids_to_audio):
+            audio_chunks = list(voice.synthesize("你好。", include_alignments=True))
+
+    assert len(audio_chunks) == 1
+    chunk = audio_chunks[0]
+    assert chunk.phoneme_ids == [
+        *id_map[BOS],
+        *id_map["n"],
+        *id_map["i"],
+        *id_map["3"],
+        *id_map[PAD],
+        *id_map["h"],
+        *id_map["ao"],
+        *id_map["3"],
+        *id_map[PAD],
+        *id_map["。"],
+        *id_map[PAD],
+        *id_map[EOS],
+    ]
+
+    assert chunk.phoneme_alignments is not None
+    assert [
+        (a.phoneme, list(a.phoneme_ids), a.num_samples)
+        for a in chunk.phoneme_alignments
+    ] == [
+        (BOS, list(id_map[BOS]), 256),
+        ("n", list(id_map["n"]), 256),
+        ("i", list(id_map["i"]), 256),
+        ("3", [*id_map["3"], *id_map[PAD]], 512),
+        ("h", list(id_map["h"]), 256),
+        ("ao", list(id_map["ao"]), 256),
+        ("3", [*id_map["3"], *id_map[PAD]], 512),
+        ("。", [*id_map["。"], *id_map[PAD]], 512),
+        (EOS, list(id_map[EOS]), 256),
+    ]
+
+
+def test_synthesize_alignment_pinyin_missing_phoneme() -> None:
+    """Test pinyin alignments when a phoneme is absent from the id map."""
+    phonemize_chinese = pytest.importorskip("piper_tts.phonemize_chinese")
+    id_map = {p: ids for p, ids in phonemize_chinese.PHONEME_TO_ID.items() if p != "?"}
+
+    voice = PiperVoice.load(_TEST_VOICE)
+    voice.config.phoneme_type = PhonemeType.PINYIN
+    voice.config.phoneme_id_map = id_map
+
+    def phoneme_ids_to_audio(phoneme_ids, *args, **kwargs):
+        return np.zeros(256 * len(phoneme_ids)), np.full(len(phoneme_ids), 256)
+
+    with patch.object(voice, "phonemize", return_value=[["n", "i", "3", "?"]]):
+        with patch.object(voice, "phoneme_ids_to_audio", phoneme_ids_to_audio):
+            audio_chunks = list(voice.synthesize("你?", include_alignments=True))
+
+    assert len(audio_chunks) == 1
+    chunk = audio_chunks[0]
+    assert chunk.phoneme_alignments is not None
+    assert [
+        (a.phoneme, list(a.phoneme_ids), a.num_samples)
+        for a in chunk.phoneme_alignments
+    ] == [
+        (BOS, list(id_map[BOS]), 256),
+        ("n", list(id_map["n"]), 256),
+        ("i", list(id_map["i"]), 256),
+        ("3", [*id_map["3"], *id_map[PAD]], 512),
+        ("?", [], 0),
+        (EOS, list(id_map[EOS]), 256),
     ]
 
 
