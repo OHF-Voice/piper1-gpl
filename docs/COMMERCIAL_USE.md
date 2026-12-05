@@ -40,8 +40,9 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 ## Voices fine-tuned from rdh
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
-recordings. Apart from `en_GB-northern_english_male-medium`,
-`en_US-sam-medium` and `eu_ES-antton-medium`, these voices' own datasets are
+recordings. Apart from `ar_JO-clartts-medium`,
+`en_GB-northern_english_male-medium`, `en_US-sam-medium` and
+`eu_ES-antton-medium`, these voices' own datasets are
 CC0 as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
@@ -65,6 +66,7 @@ CC0 as well, so nothing in the chain asks anything of you.
 | `nl_NL-ronnie-medium` | CC0 |
 | `no_NO-talesyntese-medium` | CC0 |
 | `pl_PL-darkman-medium` | CC0 |
+| `pl_PL-mc_speech-medium` | CC0 |
 | `pt_BR-cadu-medium` | CC0 |
 | `pt_BR-jeff-medium` | CC0 |
 | `ro_RO-mihai-medium` | CC0 |
