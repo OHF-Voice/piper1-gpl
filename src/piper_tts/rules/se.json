@@ -1,0 +1,43 @@
+{
+  "language": "se",
+  "name": "Northern Sámi",
+  "orthography": "Sámi standard orthography",
+  "notes": [
+    "The alphabet used by Rask in Ræsonneret lappisk sproglære (1832) aimed to use a single grapheme for each sound, including c̓, s̓, z̓, ʒ̓ not shown in the chart below."
+  ],
+  "graphemes": {
+	"a": "a"
+	"b": "b",
+	"c": "t͡s",
+	"d": "d",
+	"đ": "ð",
+	"e": "e",
+	"f": "f",
+	"g": "g",
+	"ᵹ": "ɣ",
+	"h": "h",
+	"i": "i",
+	"j": "j",
+	"k": "k",
+	"l": "l",
+	"m": "m",
+	"n": "n",
+	"g̃": "ŋ",̃
+	"o": "o",
+	"p": "p",
+	"ʒ": "d͡ʒ",
+	"r": "r",
+	"s": "s",
+	"t": "t",
+	"ŧ": "θ",
+	"u": "u",
+	"v": "v",
+	"w": "w",
+	"y": "y",
+	"z": "z",
+	"å": "ɔ",
+	"æ": "æ",
+	"ø": "ø",
+	"ö": "œ"
+  }
+}

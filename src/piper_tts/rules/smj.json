@@ -1,0 +1,86 @@
+{
+  "language": "smj",
+  "name": "Lule Saami",
+  "orthography": "Sámi standard orthography",
+  "notes": [
+    "Stops before a homorganic nasal (pre-stopped nasals) are realised as unreleased stops.",
+    "/v/ is realised as a labiodental fricative [v] in the syllable onset (before a vowel), and as bilabial [w] in the syllable coda (in a consonant cluster).",
+    "/ea̯/ can be realised as a true diphthong, or a long monophthong [ɛː].",
+    "Long /eː/ and the diphthongs /ea̯/ and /oɑ̯/ occur only in stressed syllables.",
+    "Long /iː/ and /uː/ are very rare, as is short /e/. They also only occur in stressed syllables.",
+    "Short /o/ and long /oː/ can occur in unstressed syllables, but only when a preceding stressed syllable contains /o/."
+  ],
+  "graphemes": {
+	"a": "a",
+	"b": "b",
+	"d": "d",
+	"e": "eː",
+	"f": "f",
+	"g": "ɡ",
+	"h": "h",
+	"i": "i",
+	"i": "ie̯"
+	"j": "j",
+	"k": "k",
+	"l": "l",
+	"m": "m",
+	"n": "n",
+	"o": "uo̯"
+	"oa": "oɑ̯",
+	"p": "p",
+	"r": "r",
+	"s": "s",
+	"t": "t",
+	"u": "u",
+	"v": "v",
+	"á": "aː",
+	"ä": "ea̯",
+	"å": "o",
+	"ŋ": "ŋ",
+	"ŧ": "θ"
+  },
+  "rules": [
+    {
+      "grapheme": "k",
+      "left": "k",
+      "ipa": "kʰ",
+      "note": "Postaspirated at the beginning of a stressed syllable."
+    },
+    {
+      "grapheme": "p",
+      "left": "p",
+      "ipa": "pʰ",
+      "note": "Postaspirated at the beginning of a stressed syllable."
+    },
+    {
+      "grapheme": "t",
+      "left": "t",
+      "ipa": "tʰ",
+      "note": "Postaspirated at the beginning of a stressed syllable."
+    },
+    {
+      "grapheme": "å",
+      "left": "o",
+      "ipa": "oː",
+      "note": "Different pronounciations are used for some words."
+    },
+    {
+      "grapheme": "e",
+      "left": "eː",
+      "ipa": "e",
+      "note": "Only stressed."
+    },
+    {
+      "grapheme": "i",
+      "left": "i",
+      "ipa": "iː",
+      "note": "Only stressed."
+    },
+    {
+      "grapheme": "u",
+      "left": "u",
+      "ipa": "uː",
+      "note": "Only stressed."
+    }
+  ]
+}

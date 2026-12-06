@@ -1,0 +1,39 @@
+{
+  "language": "fil",
+  "name": "Filipino",
+  "orthography": "Tagalog standard orthography",
+  "notes": [
+    "Each grapheme in the Alpabeto is called a títik, most of which represent a distinctive sound. They are classified as a patínig (vowel) or a katínig (consonant).",
+    "The letters W and Y may be classified as a malápatínig (semivowel).[4] The letters are alphabetized and pronounced in the same way as in English, save for the létra (letter) Ñ and digrápo (digraph) NG."
+  ],
+  "graphemes": {
+	"a": "eɪ",
+	"b": "biː",
+	"c": "siː",
+	"d": "diː",
+	"e": "iː",
+	"f": "ɛf",
+	"g": "ʤiː",
+	"h": "eɪʧ",
+	"i": "aɪ",
+	"j": "ʤeɪ",
+	"k": "keɪ",
+	"l": "ɛl",
+	"m": "ɛm",
+	"n": "ɛn",
+	"ñ": "ɛn",
+	"ng": "ng",
+	"o": "əʊ",
+	"p": "piː",
+	"q": "kju",
+	"r": "ɑː",
+	"s": "ɛs",
+	"t": "tiː",
+	"u": "juː",
+	"v": "viː",
+	"w": "ˈdʌ",
+	"x": "ɛks",
+	"y": "waɪ",
+	"z": "zɛd"
+  }
+}
