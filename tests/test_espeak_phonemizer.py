@@ -140,3 +140,25 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
     (kyrgyz,) = phonemizer.phonemize("ky", "чай жол шаар аң хат")
     assert not {"S", "Z", "N", "X"} & set(kyrgyz)
     assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
+
+
+def test_get_phonemes_does_not_leak_clauses() -> None:
+    """Each clause tuple is referenced only by the returned list.
+
+    espeakbridge used to keep an extra reference to every clause it returned,
+    so long-running servers grew without bound (issue #421). The baseline is a
+    tuple built in Python and held the same way, so the check does not depend
+    on how a given CPython version counts references.
+    """
+    from piper_tts import espeakbridge
+
+    EspeakPhonemizer()  # initializes espeak-ng
+    espeakbridge.set_voice("en-us")
+
+    clauses = espeakbridge.get_phonemes("Hello, world. Is this a test? Yes!")
+    assert len(clauses) > 1
+
+    for clause in clauses:
+        baseline_list = [(clause[0], clause[1], clause[2])]
+        baseline = baseline_list[0]
+        assert sys.getrefcount(clause) == sys.getrefcount(baseline)

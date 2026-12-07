@@ -85,6 +85,9 @@ static PyObject *py_get_phonemes(PyObject *self, PyObject *args) {
     }
 
     PyObject *phonemes_and_terminators = PyList_New(0);
+    if (phonemes_and_terminators == NULL) {
+        return NULL;
+    }
 
     while (text != NULL) {
         int terminator = 0;
@@ -111,12 +114,24 @@ static PyObject *py_get_phonemes(PyObject *self, PyObject *args) {
             terminator_str = ";";
         }
 
-        PyList_Append(phonemes_and_terminators,
-                      Py_BuildValue("(ssO)", phonemes, terminator_str,
-                                    (terminator & CLAUSE_TYPE_SENTENCE) ==
-                                            CLAUSE_TYPE_SENTENCE
-                                        ? Py_True
-                                        : Py_False));
+        // Py_BuildValue returns a new reference and PyList_Append adds its
+        // own, so the tuple must be released here or every clause leaks.
+        PyObject *clause = Py_BuildValue(
+            "(ssO)", phonemes, terminator_str,
+            (terminator & CLAUSE_TYPE_SENTENCE) == CLAUSE_TYPE_SENTENCE
+                ? Py_True
+                : Py_False);
+        if (clause == NULL) {
+            Py_DECREF(phonemes_and_terminators);
+            return NULL;
+        }
+
+        int append_result = PyList_Append(phonemes_and_terminators, clause);
+        Py_DECREF(clause);
+        if (append_result < 0) {
+            Py_DECREF(phonemes_and_terminators);
+            return NULL;
+        }
     }
 
     return phonemes_and_terminators;
