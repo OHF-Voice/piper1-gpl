@@ -6,8 +6,8 @@
     - `espeakbridge.get_phonemes` kept an extra reference to every clause it returned, so long-running processes such as `piper.http_server`, wyoming-piper and the Home Assistant add-on grew by about 160 bytes per clause, without bound
 
 - Find the espeak-ng data under a non-ASCII path on Windows
-    - espeak-ng reads its data path in the ANSI code page, but Piper passed UTF-8, so in a virtual environment under a path such as `C:\Users\José` espeak-ng looked in the directory the wheel was built in, reported a missing `phontab` and exited
-    - The path is now converted to the code page the C runtime uses for file names, or to the 8.3 short path when a character has no equivalent there
+    - espeak-ng looked for its data directory in the ANSI code page, opened the files in it as UTF-8 and listed voices in the ANSI code page again, so in a virtual environment under a path such as `C:\Users\José` it looked in the directory the wheel was built in, reported a missing `phontab` and exited
+    - Piper now makes espeak-ng's switch to a UTF-8 locale before initializing it, and the bundled espeak-ng is patched at build time to list voices with the wide-character API, so every step reads the path the same way
 
 - Keep words apart after a clause that does not end a sentence
     - espeak-ng ends a clause at `…` with no terminator and no sentence end, and the phonemizer joined it straight to the next clause, so "still… Anna" became one word, `stˈɪlˈænə` (#291)
