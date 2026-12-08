@@ -4,13 +4,20 @@
 !README.md
 !CMakeLists.txt
 !MANIFEST.in
-!src/piper/*.py
-!src/piper/espeakbridge.pyi
-!src/piper/espeakbridge.c
-!src/piper/tashkeel/*.py
-!src/piper/tashkeel/*.json
-!src/piper/tashkeel/model.onnx
-!src/piper/train/__init__.py
+!COPYING
+!licenses/
+
+# The whole package, without local build output
+!src/piper_tts/
+src/piper_tts/**/__pycache__/
+src/piper_tts/**/*.so
+src/piper_tts/**/*.pyd
+src/piper_tts/espeak-ng-data/
+src/piper_tts/train/vits/monotonic_align/core.c
+src/piper_tts/train/vits/monotonic_align/monotonic_align/
+
+# Deprecated `piper` alias package
+!src/piper/__init__.py
 
 !script/setup
 !script/dev_build

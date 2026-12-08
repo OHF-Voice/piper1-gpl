@@ -28,8 +28,8 @@ A table has:
     ``{"marks": {"\u0301": "4", ...}, "default": "1", "vowels": "aeiou"}``.
     Tone diacritics are taken off the word before matching and written as a
     digit after the grapheme they sat on, using the digits the default id map
-    already has and that :mod:`piper.phonemize_thai` and
-    :mod:`piper.phonemize_chinese` use: 1 mid, 2 low, 3 falling, 4 high,
+    already has and that :mod:`piper_tts.phonemize_thai` and
+    :mod:`piper_tts.phonemize_chinese` use: 1 mid, 2 low, 3 falling, 4 high,
     5 rising (:data:`TONE_DIGITS` has the usual marks). ``default`` is the tone
     of an unmarked grapheme from ``vowels`` (Yoruba leaves mid tone unmarked).
     Combining marks that are not tones stay on the letter, so a table can
@@ -39,7 +39,7 @@ A table has:
     for languages whose spelling under-determines the sound (Javanese ``e`` is
     /ə/ or /e/). A voice may pass its own with ``lexicon_path``.
 
-Output stays inside :data:`piper.phoneme_ids.DEFAULT_PHONEME_ID_MAP`, so these
+Output stays inside :data:`piper_tts.phoneme_ids.DEFAULT_PHONEME_ID_MAP`, so these
 voices can warmstart from any IPA base model with no id map change. Tie bars
 are removed (affricates are two symbols, as espeak-ng writes them). Digits
 cannot be passed through, since they are tone ids here: numbers must be

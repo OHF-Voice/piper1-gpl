@@ -1,6 +1,39 @@
 # Changelog
 
-## Unreleased
+## 1.9.0
+
+- Rename the Python package from `piper` to `piper_tts` (#182)
+    - The unrelated mouse configuration tool [libratbag/piper](https://github.com/libratbag/piper) also installs `site-packages/piper/` and `/usr/bin/piper`, so a system package manager could not install both
+    - Use `from piper_tts import PiperVoice` and `python3 -m piper_tts`, `python3 -m piper_tts.train`, and so on; the PyPI name stays `piper-tts`
+    - `import piper`, `import piper.<module>` and `python3 -m piper.<module>` still work: they return the same module objects as `piper_tts` and raise a `DeprecationWarning` on import. They will be removed in 2.0
+    - Nothing in `piper_tts` imports `piper`, so system packages can leave out `site-packages/piper/` and the `piper` command
+    - New `piper-tts` command, the same as `piper`
+    - Loggers are now named `piper_tts.*`, so logging configured for `piper.*` needs updating
+    - Training checkpoints pickle no `piper` module paths, so existing checkpoints keep working
+
+- Add `sentence_silence` to `SynthesisConfig` for silence between sentences in the Python API (#112)
+    - `--sentence-silence` was only available on the command line and in `piper.http_server`, each with its own code; `PiperVoice.synthesize_wav` put the sentences right after each other
+    - `synthesize_wav`, the `piper` command and `piper.http_server` now all take the silence from `SynthesisConfig.sentence_silence`; `PiperVoice.synthesize` still yields one chunk per sentence without silence
+    - The silence is aligned to a `_` phoneme, so alignments from `synthesize_wav(..., include_alignments=True)` and the timeline of the web page add up to the audio
+    - `/synthesize` accepts `sentence_silence`, which falls back to `--sentence-silence`
+
+- Add a `GET /health` endpoint to `piper.http_server`
+    - Returns `{"status": "healthy"}`, so clients and container health checks can see that the server is up without requesting `/voices` (which reads every voice config in the data directories) or synthesizing text
+
+- Add `--extra-models-dir` to the `piper` command and `piper.http_server`
+    - Chinese voices look for the g2pW model in `g2pW/` under the current directory and download it there when it is missing, which fails where there is no network (such as a Nix build sandbox) and leaves a copy in every directory Piper runs from
+    - The flag sets `download_dir` of `PiperVoice.load`, so a prefetched model at `<DIR>/g2pW/g2pw.onnx` is used; without it, the current directory is used as before
+
+- Add `-V`/`--version` to the `piper` command
+    - Prints `piper <version>` from the installed `piper-tts` package metadata, or `piper unknown` when Piper runs from a source tree without it
+
+- Put the `--sentence-silence` pause of the `piper` command between lines of input too
+    - The silence was written before every sentence but the first of each line, so `This is a test.` and `This is another.` on two lines ran together in one WAV file, raw output or playback, while the same text on one line had the pause
+    - Every sentence but the last now gets the silence, as the CLI docs say; `--output-dir` still writes one file per line
+
+- Stop `piper --output-dir` from overwriting files on Windows
+    - Each line's WAV file is named after `time.monotonic_ns()`, which on Windows ticks only every ~16 ms, so short lines got the same name and only the last one was kept
+    - A line now always gets a larger number than the one before it, so names are unique and still sort in input order
 
 - Add a rule-table phonemizer for languages without a usable espeak-ng voice: isiXhosa (`xh`), Sesotho (`st`) and Setswana (`tn`)
     - `"phoneme_type": "rules"`, with `espeak.voice` naming the language; train with `--data.phoneme_type rules --data.espeak_voice xh`
@@ -27,6 +60,15 @@
     - The onnxruntime session used a single intra-op thread, which made synthesis about three times slower than the Python API on the same machine
     - It now uses the number of performance cores on Apple platforms and half of the hardware threads elsewhere, at most 4
 
+- Build `libpiper` with onnxruntime older than 1.22, such as the 1.21 in Debian 13
+    - `Ort::Session::GetOutputNames()` first appeared in onnxruntime 1.22; the output names are now read one at a time with `GetOutputNameAllocated`
+
+- Document when `piper_synthesize_next` returns `PIPER_DONE`
+    - Since 1.5.0 it comes back from the same call as the final chunk (`is_last = true`), and that chunk can contain audio, so a loop that stops at `PIPER_DONE` before using the chunk drops the end of the speech
+    - `piper.h` now says so and shows a loop that keeps the final chunk
+
+- Remove `libpiper/ .clang-format`, which clang-format never read because of the space in its name
+
 - Stop training with an error when no utterance is usable
     - `VitsDataModule.setup()` skips an utterance whose audio or cached tensors are missing; when that leaves none, it now raises `ValueError` instead of running epochs of zero steps
 
@@ -49,6 +91,7 @@
 - Fix `/synthesize` accepting a speaker id one past the last speaker
     - The bounds check was `speaker_id > num_speakers`, so an id equal to `num_speakers` passed through to onnxruntime; negative ids were not checked at all
     - Out-of-range ids now fall back to speaker 0 with a warning, and a `speaker_id` sent as a string is accepted
+- Send `Content-Type: audio/wav` from `/synthesize` in `piper.http_server`, instead of `text/html`
 - Stop warning that speaker `None` was not found
     - Every request to a multi-speaker voice that did not name a speaker logged a "Speaker not found" warning before falling back to the default speaker, which is the documented behavior, not a problem; the warning is now logged only when a `speaker` name was actually given and did not match
 
@@ -75,6 +118,12 @@
 - Fix the installed `libpiper` CLI on Windows
     - The CLI was installed to `bin` but `piper.dll` and the bundled onnxruntime DLLs to `lib`, so it failed to start outside the build tree (`0xC0000135`); it also looked for the espeak-ng data beside the executable, where the install never put it
     - The runtime DLLs and a copy of the espeak-ng data now go beside the CLI; import libraries stay in `lib` and the data stays in `share` for API callers
+- Use the `libpiper` CLI's `--espeak_data` without looking up the executable's own path
+    - The lookup is only needed to find `espeak-ng-data` beside the executable, and it failed on systems without `/proc/self/exe`, such as QNX, even when `--espeak_data` was given; QNX now reads `/proc/self/exefile`
+    - MinGW builds include `windows.h` and use `GetModuleFileNameW` like MSVC builds, instead of failing to compile or falling back to `/proc/self/exe`
+- Write the real sizes into WAV files from the `libpiper` CLI
+    - Every WAV file had the open-ended stream header (about 2 GB of data); files written with `-f` or to an output directory now get the actual RIFF and data sizes, while stdout keeps the stream header
+    - Synthesis, write and close errors are reported instead of ignored
 - Download `libpiper`'s onnxruntime from Microsoft's NuGet package
     - The release archives `libpiper` downloaded from `github.com/microsoft/onnxruntime` started returning 404 on 2026-11-19, along with the repository itself, so `libpiper` no longer configured on any platform
     - `Microsoft.ML.OnnxRuntime` on nuget.org carries the same 1.22.0 build (the Linux x64 library is byte-identical) for Linux x64/aarch64, macOS x86_64/arm64 and Windows x64, with the headers; the build lays it out like the release archives, under the file names the libraries' install names and sonames refer to
@@ -92,19 +141,33 @@
 - Split `[[ raw phonemes ]]` the same way as espeak-ng output
     - Raw phoneme blocks were split into codepoints as typed, so input that looked right did not match what espeak voices were trained on: the ligature `ʤ` has no id and was silently dropped ("stonehenge" became "stone hen"), ASCII `g` and `'` map to ids the model never learned, and neither NFD decomposition nor vowel-cluster merging was applied
     - Raw blocks are now NFD-normalized, ligatures and ASCII lookalikes are replaced with the symbols espeak-ng writes, and vowel clusters are merged
+- Keep phoneme alignments when a phoneme is missing from the voice's id map
+    - `phonemes_to_ids` skips such a phoneme with a warning, but the alignment code still expected its ids, so one unmapped phoneme set `phoneme_alignments` to `None` for the whole sentence
 - Fix a use-after-free when more than one espeak-ng phonemizer is created
     - Every `EspeakPhonemizer()` called `espeak_Initialize()` again, which frees and reloads the phoneme tables while the current voice still points into the old ones, so the next phonemization read freed memory; whether that crashed depended on memory layout
     - espeak-ng is now initialized once per data directory, and switching directories terminates it first
+- Load CUDA and cuDNN from the `nvidia-*` pip packages with `use_cuda=True` (`--cuda`)
+    - onnxruntime's CUDA provider doesn't look in site-packages, so CUDA installed with pip (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, ...) failed to load unless its directories were added to the library path by hand
+    - `PiperVoice.load` now calls `onnxruntime.preload_dlls()` (onnxruntime 1.21 and later) before creating the session; its messages go to stderr, so they can't mix with audio written to stdout
 - Play audio through ffplay with any ffmpeg version
     - Since 1.4.0, `piper` without an output file passed `-ch_layout mono` to ffplay instead of `-ac 1`, which ffmpeg 7 rejects. But ffmpeg before 5.1 has no `-ch_layout`, so on Ubuntu 22.04 (ffmpeg 4.4) ffplay exited at once ("Option not found") and `piper` failed with a broken pipe
     - ffplay now gets no channel option: raw PCM input is mono by default in every ffmpeg version, and Piper's audio is mono
 - Fix `piper -f -` writing a truncated or empty WAV file to stdout
     - The temporary WAV file was copied to stdout before its writer was closed, so whatever was still buffered was lost and the header kept stale sizes; short single-sentence outputs could come out empty
+- Fix `piper -f -` on Windows
+    - The WAV writer reopened the temporary file by name, which Windows doesn't allow while it is open, so writing to stdout failed with `PermissionError`; the writer now uses the open file
 - Add `requests` to the `th` extra
     - tltk imports `requests` when the package is imported but does not declare it, so a clean `pip install piper-tts[th]` failed at import time
 - Include `CMakeLists.txt` and `espeakbridge.c` in the source distribution
     - A wheel built from the sdist was pure Python, with no `espeakbridge` or espeak-ng data, so `EspeakPhonemizer` raised `ImportError` after an install that seemed to succeed
     - CI now builds a wheel from the sdist, installs it and runs the espeak-ng tests against it
+- Build with scikit-build older than 1.0
+    - scikit-build 1.0.0 (2026-12-02) builds wheels without `espeak-ng-data` (0 of its 373 files) and fails editable installs (`pip install -e .`) with `setuptools editable installs require editable.mode = 'inplace'`
+    - `pyproject.toml` now requires `scikit-build<1` to build Piper
+    - The `train` extra includes it too, for the `python3 setup.py build_ext --inplace` step in `docs/TRAINING.md`
+- Fix the Docker build
+    - `.dockerignore` let only a few of the package's files through, so building the image failed with `package directory 'src/piper/hebrew' does not exist`, as it did in 1.8.0; the whole package now goes into the build, without local build output
+    - `--build-arg lang=zh` (or `zh,ja,th`) installs extra languages; the image always has the `http` extra
 
 - Fix the training learning rate never decaying
     - `VitsModel` sets `automatic_optimization = False`, and under manual optimization Lightning does not step the schedulers returned by `configure_optimizers` — nothing else did either, so the learning rate stayed pinned at its initial value for the whole run
@@ -122,6 +185,12 @@
 - Fix exporting a checkpoint to ONNX with torch 2.9 or newer
     - torch 2.9 made the dynamo-based exporter the default for `torch.onnx.export`; it needs `onnxscript`, which Piper does not install, and it cannot trace `infer()`, whose output length depends on the predicted durations, so `python3 -m piper.train.export_onnx` failed (`GuardOnDataDependentSymNode`)
     - The export now asks for the TorchScript exporter explicitly, and the `train` extra requires torch 2.5 or newer, the first version with that option
+- Fix fine-tuning, exporting and inferring from the published checkpoints with torch 2.6 and later (#108, #132)
+    - torch 2.6 made `torch.load` default to `weights_only=True`, which refuses the `pathlib` paths that the original `piper_train` saved in the hyperparameters of every published checkpoint, so `--ckpt_path`, `piper.train.export_onnx` and `piper.train.infer_torch` failed with `Unsupported global: GLOBAL pathlib.PosixPath`
+    - Paths are now allowed under both of the names Python pickles them as. On Python 3.13 the class lives in `pathlib._local`, so the `add_safe_globals([pathlib.PosixPath])` that torch's error message suggests allows `pathlib._local.PosixPath` and not the `pathlib.PosixPath` in these checkpoints. A path saved on the other OS loads as a pure path
+    - Once past that, `--ckpt_path` failed with `Subcommand 'fit' does not accept option 'model.sample_bytes'`: LightningCLI merges every saved hyperparameter into the config, and the published checkpoints have dozens that `VitsModel` no longer takes. Those are now dropped and logged; the rest still override `--model.*` flags, as before
+    - `export_onnx`, `export_generator` and `infer_torch` also failed on a checkpoint saved by `piper.train` with a hyperparameter `VitsModel` no longer takes (e.g. `phonemes_path`), because Lightning rebuilt the model through LightningCLI's parser. They now pass the hyperparameters to `VitsModel` directly, which ignores unknown ones
+    - The training docs now fine-tune with `--model.warmstart_ckpt`, which starts a fresh optimizer and learning rate schedule, and keep `--ckpt_path` for resuming your own runs
 - Add `script/libritts_r_to_csv`, which converts extracted LibriTTS-R splits to Piper's metadata CSV
     - Writes through `csv.writer(delimiter="|")` so quoting round-trips through the `csv.reader` the trainer uses — a hand-rolled `"|".join()` silently drops the quotation marks that LibriTTS dialogue is full of
     - Falls back from `.normalized.txt` to the chapter `.trans.tsv` to `.original.txt`, and skips utterances whose audio has no transcript
@@ -161,6 +230,7 @@
 - Document voice licensing and commercial use
     - `docs/LICENSING.md` explains how to read a voice's model card and follow its fine-tuning chain, why lessac-derived voices are restricted, and the two bases (rdh and hifi_tts_92) that voices are now retrained from
     - `docs/COMMERCIAL_USE.md` lists the voices whose whole training chain uses recordings licensed for commercial use, what each license asks of you, and which voices are left out and why
+- Docs: list the older voices that drop nasal vowels (U+0303) in `docs/VOICES.md`, add `git`, `python3-dev` and `python3-venv` to the build requirements, quote pip extras for zsh, and describe the CLI's output options in `--help`
 
 ## 1.8.0
 

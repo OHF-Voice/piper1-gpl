@@ -332,12 +332,28 @@ int piper_synthesize_start(piper_synthesizer *synth, const char *text,
  * piper_synthesize_start must be called before this function.
  * Each call to piper_synthesize_next will fill the audio chunk, invalidating
  * the memory of the previous chunk.
- * The final audio chunk will have is_last = true.
- * A return value of PIPER_DONE indicates that synthesis is complete.
+ * The final audio chunk will have is_last = true, and the call that fills it
+ * returns PIPER_DONE. That chunk can contain audio, so use its samples before
+ * leaving the loop:
+ *
+ * \code
+ * piper_audio_chunk chunk;
+ * int status;
+ * do {
+ *   status = piper_synthesize_next(synth, &chunk);
+ *   if (status < 0) {
+ *     break; // error
+ *   }
+ *   // use chunk.samples and chunk.num_samples
+ * } while (status != PIPER_DONE);
+ * \endcode
+ *
+ * Versions before 1.5.0 returned PIPER_DONE from an extra call with no audio.
  *
  * \sa \ref piper_synthesize_start
  *
- * \return PIPER_DONE when complete, otherwise PIPER_OK or error code.
+ * \return PIPER_DONE with the final chunk, PIPER_OK with any other chunk, or
+ * an error code.
  */
 EXPORT_SYMBOL
 int piper_synthesize_next(piper_synthesizer *synth, piper_audio_chunk *chunk);

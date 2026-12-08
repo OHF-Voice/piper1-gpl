@@ -1,13 +1,24 @@
+import inspect
 import logging
+from pathlib import Path
 
 import torch
 from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.cli import LightningCLI
 
+from .checkpoint import allow_checkpoint_paths
 from .vits.dataset import VitsDataModule
 from .vits.lightning import VitsModel
 
 _LOGGER = logging.getLogger(__package__)
+
+# Hyperparameters a checkpoint can still pass to VitsModel
+_MODEL_PARAMS = {
+    name
+    for name, param in inspect.signature(VitsModel.__init__).parameters.items()
+    if (name != "self")
+    and (param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD))
+}
 
 # Checkpoint-selection signal. The raw mel L1 ("val_mel") tracks reconstruction
 # fidelity and trends down as the model improves, so it is a reasonable key for
@@ -71,9 +82,55 @@ class VitsLightningCLI(LightningCLI):
         parser.link_arguments("model.win_length", "data.win_length")
         parser.link_arguments("model.segment_size", "data.segment_size")
 
+    def _parse_ckpt_path(self) -> None:
+        """Merge --ckpt_path's hyperparameters into the config, minus stale ones.
+
+        LightningCLI calls this before instantiating the model. Its own version
+        merges every saved hyperparameter, and the parser rejects any that
+        VitsModel no longer takes. Checkpoints from the original piper_train
+        have dozens of them (sample_bytes, dataset_dir, and every Trainer
+        argument of the time), so they are dropped here. The rest still
+        override --model.* flags, as they do in LightningCLI.
+        """
+        if not self.config.get("subcommand"):
+            return
+        ckpt_path = self.config[self.config.subcommand].get("ckpt_path")
+        if not (ckpt_path and Path(ckpt_path).is_file()):
+            return
+
+        allow_checkpoint_paths()
+        ckpt = torch.load(ckpt_path, weights_only=True, map_location="cpu")
+        hparams = ckpt.get("hyper_parameters", {})
+        hparams.pop("_instantiator", None)
+        # VitsModel takes "dataset" but ignores it. piper_train saved a list of
+        # paths there, which the config cannot serialize.
+        hparams.pop("dataset", None)
+
+        stale = sorted(set(hparams) - _MODEL_PARAMS)
+        if stale:
+            _LOGGER.info(
+                "Ignoring hyperparameters in %s that VitsModel no longer takes: %s",
+                ckpt_path,
+                ", ".join(stale),
+            )
+            hparams = {k: v for k, v in hparams.items() if k in _MODEL_PARAMS}
+
+        if not hparams:
+            return
+
+        try:
+            self.config = self.parser.parse_object(
+                {self.config.subcommand: {"model": hparams}}, self.config
+            )
+        except SystemExit:
+            _LOGGER.error("Parsing of ckpt_path hyperparameters failed")
+            raise
+
 
 def main():
     logging.basicConfig(level=logging.INFO)
+    # Trainer.fit loads --ckpt_path again, with weights_only=True by default
+    allow_checkpoint_paths()
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     torch.backends.cudnn.deterministic = False

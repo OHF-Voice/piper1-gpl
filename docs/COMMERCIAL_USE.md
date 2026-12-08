@@ -40,8 +40,9 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 ## Voices fine-tuned from rdh
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
-recordings. Apart from `en_GB-northern_english_male-medium`,
-`en_US-sam-medium` and `eu_ES-antton-medium`, these voices' own datasets are
+recordings. Apart from `ar_JO-clartts-medium`,
+`en_GB-northern_english_male-medium`, `en_US-sam-medium` and
+`eu_ES-antton-medium`, these voices' own datasets are
 CC0 as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
@@ -65,6 +66,7 @@ CC0 as well, so nothing in the chain asks anything of you.
 | `nl_NL-ronnie-medium` | CC0 |
 | `no_NO-talesyntese-medium` | CC0 |
 | `pl_PL-darkman-medium` | CC0 |
+| `pl_PL-mc_speech-medium` | CC0 |
 | `pt_BR-cadu-medium` | CC0 |
 | `pt_BR-jeff-medium` | CC0 |
 | `ro_RO-mihai-medium` | CC0 |
@@ -181,7 +183,8 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 
 ## Not on this list
 
-* **Everything fine-tuned from lessac or ryan.** That includes, through an
+* **Everything fine-tuned from lessac or ryan.** That includes
+  `en_US-libritts_r-medium` and `es_AR-daniela-high`, and, through an
   intermediate voice, `fa_IR-ganji` and `fa_IR-ganji_adabi` (from amir),
   `lt_LT-reginute1` and `lt_LT-ingute` (from irina), `sv_SE-lisa` (from
   the earlier talesyntese), and `de_DE-thorsten_emotional` (from the earlier thorsten).
@@ -217,10 +220,10 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 * **Permissively licensed voices whose base is not documented.** Their own
   datasets allow commercial use, but their cards do not say whether they were
   trained from scratch. Ask the person who trained them:
-  `cs_CZ-kasandra-medium`, `en_US-bryce-medium`, `es_AR-daniela-high`,
-  `es_MX-claude-high`, `lv_LV-aivars-medium`, `sl_SI-artur-medium`,
-  `te_IN-padmavathi-medium`, `te_IN-venkatesh-medium`, `uk_UA-mykyta-high`,
-  `uk_UA-oleksa-high` and `uk_UA-tetiana-high`.
+  `cs_CZ-kasandra-medium`, `en_US-bryce-medium`, `es_MX-claude-high`,
+  `lv_LV-aivars-medium`, `sl_SI-artur-medium`, `te_IN-padmavathi-medium`,
+  `te_IN-venkatesh-medium`, `uk_UA-mykyta-high`, `uk_UA-oleksa-high` and
+  `uk_UA-tetiana-high`.
 * **Voices whose card only says "See URL".** These have not been reviewed yet.
   Follow the link on the card and walk the chain yourself.
 

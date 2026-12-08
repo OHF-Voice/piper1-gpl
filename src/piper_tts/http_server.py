@@ -14,6 +14,7 @@ from flask import Flask, Response, render_template, request
 
 from . import PiperVoice, SynthesisConfig
 from .download_voices import VOICES_JSON, download_voice
+from .voice import _with_sentence_silence
 
 _LOGGER = logging.getLogger()
 
@@ -64,6 +65,14 @@ def main() -> None:
         "--download_dir",
         help="Path to download voices (default: first data dir)",
     )
+    parser.add_argument(
+        "--extra-models-dir",
+        "--extra_models_dir",
+        help=(
+            "Directory for extra models that voices download, like the Chinese "
+            "g2pW model (default: current directory)"
+        ),
+    )
     #
     parser.add_argument(
         "--debug", action="store_true", help="Print DEBUG messages to console"
@@ -92,14 +101,17 @@ def main() -> None:
 
     if not model_path.exists():
         raise ValueError(
-            f"Unable to find voice: {model_path} (use piper.download_voices)"
+            f"Unable to find voice: {model_path} (use piper_tts.download_voices)"
         )
 
     default_model_id = model_path.stem
 
     # Load voice
     default_voice = PiperVoice.load(
-        model_path, use_cuda=args.cuda, include_alignments=True
+        model_path,
+        use_cuda=args.cuda,
+        include_alignments=True,
+        download_dir=args.extra_models_dir,
     )
     loaded_voices: Dict[str, PiperVoice] = {default_model_id: default_voice}
 
@@ -114,6 +126,15 @@ def main() -> None:
     def app_index() -> str:
         """Web page for testing a voice in the browser."""
         return render_template("index.html")
+
+    @app.route("/health", methods=["GET"])
+    def app_health() -> Dict[str, Any]:
+        """Health check that does no work, so clients can poll it cheaply.
+
+        Outputs a JSON object with the format:
+        { "status": "healthy" }
+        """
+        return {"status": "healthy"}
 
     def voice_defaults(voice: PiperVoice) -> Dict[str, Any]:
         """Default synthesis settings for a voice.
@@ -142,6 +163,7 @@ def main() -> None:
                 if args.noise_w_scale is not None
                 else voice.config.noise_w_scale
             ),
+            "sentence_silence": args.sentence_silence,
         }
 
     def voice_speakers(voice: PiperVoice) -> List[Dict[str, Any]]:
@@ -179,7 +201,8 @@ def main() -> None:
               "speaker_id": <speaker id>,
               "length_scale": <length scale>,
               "noise_scale": <noise scale>,
-              "noise_w_scale": <noise w scale>
+              "noise_w_scale": <noise w scale>,
+              "sentence_silence": <seconds of silence between sentences>
             }
           },
           "last": {                            (null until something is synthesized)
@@ -281,7 +304,8 @@ def main() -> None:
           "speaker_id": <speaker id>,    (optional, overrides speaker)
           "length_scale": 1.0,           (optional)
           "noise_scale": 0.667,          (optional)
-          "noise_w_scale": 0.8           (optional)
+          "noise_w_scale": 0.8,          (optional)
+          "sentence_silence": 0.0        (optional, seconds)
         }
 
         Anything left out falls back to the command-line arguments, and then to
@@ -302,7 +326,10 @@ def main() -> None:
                 if maybe_model_path.exists():
                     _LOGGER.debug("Loading voice %s", model_id)
                     voice = PiperVoice.load(
-                        maybe_model_path, use_cuda=args.cuda, include_alignments=True
+                        maybe_model_path,
+                        use_cuda=args.cuda,
+                        include_alignments=True,
+                        download_dir=args.extra_models_dir,
                     )
                     loaded_voices[model_id] = voice
                     break
@@ -343,6 +370,9 @@ def main() -> None:
             length_scale=float(data.get("length_scale", defaults["length_scale"])),
             noise_scale=float(data.get("noise_scale", defaults["noise_scale"])),
             noise_w_scale=float(data.get("noise_w_scale", defaults["noise_w_scale"])),
+            sentence_silence=float(
+                data.get("sentence_silence", defaults["sentence_silence"])
+            ),
         )
 
         _LOGGER.debug("Synthesizing text: '%s' with config=%s", text, syn_config)
@@ -356,17 +386,10 @@ def main() -> None:
                 wav_file.setframerate(voice.config.sample_rate)
                 wav_file.setsampwidth(2)
                 wav_file.setnchannels(1)
-                for i, audio_chunk in enumerate(
-                    voice.synthesize(text, syn_config, include_alignments=True)
+                for audio_chunk in _with_sentence_silence(
+                    voice.synthesize(text, syn_config, include_alignments=True),
+                    syn_config,
                 ):
-                    if i > 0:
-                        wav_file.writeframes(
-                            bytes(
-                                int(voice.config.sample_rate * args.sentence_silence)
-                                * 2
-                            )
-                        )
-
                     wav_file.writeframes(audio_chunk.audio_int16_bytes)
 
                     # Collect phonemes/alignments for the web page
