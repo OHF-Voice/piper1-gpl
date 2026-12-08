@@ -58,15 +58,31 @@ static char *wide_to_code_page(const wchar_t *wide, UINT code_page) {
 }
 
 // espeak-ng opens its data with the C runtime's narrow file functions (stat,
-// fopen), which read a path in the ANSI code page unless the locale is UTF-8.
-// Python passes UTF-8, so a data directory with non-ASCII characters, such as
-// a virtual environment under C:\Users\José, was not found: espeak-ng fell
-// back to the directory the wheel was built in and exited the process.
+// fopen), which read a path in the code page of the LC_CTYPE locale.
+// espeak_Initialize first looks for the data directory, then
+// espeak_ng_Initialize switches LC_CTYPE to UTF-8 and opens the files. So a
+// UTF-8 path with non-ASCII characters, such as a virtual environment under
+// C:\Users\José, was read in the ANSI code page and not found, and espeak-ng
+// fell back to the directory the wheel was built in and exited the process.
 //
-// Returns a malloc'd copy of the path that the C runtime can open: the path
-// in its code page, or else the 8.3 short path, which is ASCII on volumes that
-// have short names. Returns NULL when the UTF-8 path is already right, or
-// when neither works.
+// Make espeak-ng's locale switch before it looks for the directory, so both
+// steps read the path the same way. Keep this in step with
+// espeak_ng_Initialize in libespeak-ng/speech.c.
+static void set_espeak_locale(void) {
+    if (setlocale(LC_CTYPE, "C.UTF-8") == NULL) {
+        if (setlocale(LC_CTYPE, "UTF-8") == NULL) {
+            if (setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) {
+                setlocale(LC_CTYPE, "");
+            }
+        }
+    }
+}
+
+// Returns a malloc'd copy of the path that the C runtime can open when the
+// locale is not UTF-8 (no UTF-8 locale before Windows 10 version 1803): the
+// path in the locale's code page, or else the 8.3 short path, which is ASCII
+// on volumes that have short names. Returns NULL when the UTF-8 path is
+// already right, or when neither works.
 static char *to_crt_path(const char *utf8_path) {
     const unsigned char *c = (const unsigned char *)utf8_path;
     while ((*c != 0) && (*c < 0x80)) {
@@ -151,6 +167,7 @@ static PyObject *py_initialize(PyObject *self, PyObject *args) {
 
     const char *espeak_data_dir = data_dir;
 #ifdef _WIN32
+    set_espeak_locale();
     char *crt_data_dir = to_crt_path(data_dir);
     if (crt_data_dir != NULL) {
         espeak_data_dir = crt_data_dir;

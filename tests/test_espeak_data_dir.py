@@ -1,9 +1,11 @@
 """espeak-ng data directories whose path is not ASCII.
 
 espeak-ng opens its data with the C runtime's narrow file functions, which on
-Windows read the path in the ANSI code page rather than UTF-8. A data
-directory under, say, C:\\Users\\José was not found, and espeak-ng fell back
-to the directory the wheel was built in, then exited the process.
+Windows read the path in the code page of the LC_CTYPE locale. espeak-ng
+looked for the data directory under Python's locale (the ANSI code page) and
+only then switched to UTF-8 to open the files, so a data directory under, say,
+C:\\Users\\José was not found. espeak-ng fell back to the directory the wheel
+was built in, then exited the process.
 """
 
 import shutil
@@ -68,7 +70,7 @@ def _windows_short_path(path: Path) -> str:
     [
         # In the ANSI code page of Western European Windows (1252)
         "données",
-        # In no single-byte code page: needs the 8.3 short name on Windows
+        # In no single-byte code page
         "語音",
     ],
 )
@@ -76,6 +78,8 @@ def test_non_ascii_data_dir(tmp_path: Path, dir_name: str) -> None:
     data_dir = tmp_path / dir_name / "espeak-ng-data"
     _copy_english_data(data_dir)
 
+    # Without a UTF-8 locale (before Windows 10 version 1803), the path must
+    # be in the ANSI code page or have an 8.3 short name
     if (sys.platform == "win32") and (not _windows_short_path(data_dir).isascii()):
         try:
             str(data_dir).encode("mbcs", "strict")
