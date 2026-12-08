@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.1
+
+- Fix a memory leak in the espeak-ng phonemizer (#421)
+    - `espeakbridge.get_phonemes` kept an extra reference to every clause it returned, so long-running processes such as `piper.http_server`, wyoming-piper and the Home Assistant add-on grew by about 160 bytes per clause, without bound
+
+- Find the espeak-ng data under a non-ASCII path on Windows
+    - espeak-ng reads its data path in the ANSI code page, but Piper passed UTF-8, so in a virtual environment under a path such as `C:\Users\José` espeak-ng looked in the directory the wheel was built in, reported a missing `phontab` and exited
+    - The path is now converted to the code page the C runtime uses for file names, or to the 8.3 short path when a character has no equivalent there
+
+- Keep words apart after a clause that does not end a sentence
+    - espeak-ng ends a clause at `…` with no terminator and no sentence end, and the phonemizer joined it straight to the next clause, so "still… Anna" became one word, `stˈɪlˈænə` (#291)
+    - A space now follows every clause that does not end a sentence, in the Python phonemizer and in `libpiper`; after a comma, colon or semicolon nothing changes
+    - Phonemes change only for text with such clauses, and only by a space between two words
+
+- Keep training when `val_mos` is never logged (#428)
+    - The best-by-MOS checkpoint callback raised `MisconfigurationException` at the end of the first epoch when the MOS predictor could not be loaded, for example without `torchaudio` (which the `train` extra does not install) or without network access to download it, and with `--model.mos_metric none`
+    - No val_mos checkpoints are saved in that case; runs saved by 1.9.0 resume with their val_mos top 5
+
+- Return phoneme alignments for Chinese (pinyin) voices
+    - `PiperVoice.synthesize(..., include_alignments=True)` expected a `PAD` after every phoneme, but pinyin voices pad only after a tone or punctuation, so the alignments were always `None`
+
+- Import the rules phonemizer from `piper_tts` when training
+    - Training a `rules` voice (`xh`, `st`, `tn`) imported `piper.phonemize_rules`, which raised a `DeprecationWarning` and fails where the deprecated `piper` package is left out
+
 ## 1.9.0
 
 - Rename the Python package from `piper` to `piper_tts` (#182)
