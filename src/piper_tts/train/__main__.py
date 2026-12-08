@@ -41,6 +41,14 @@ class _OptionalMetricCheckpoint(ModelCheckpoint):
         if self.monitor in monitor_candidates:
             super()._save_topk_checkpoint(trainer, monitor_candidates)
 
+    @property
+    def state_key(self) -> str:
+        # Lightning stores callback state under a key that starts with the class
+        # name. Use ModelCheckpoint's, so a run saved by 1.9.0 and earlier (a
+        # plain ModelCheckpoint) resumes with its best val_mos checkpoints.
+        key = super().state_key
+        return ModelCheckpoint.__qualname__ + key[len(type(self).__qualname__) :]
+
 
 def _default_callbacks() -> list:
     """Fresh checkpoint callbacks; each holds per-run state, so never share."""

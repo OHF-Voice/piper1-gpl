@@ -114,6 +114,33 @@ def test_resume_from_a_checkpoint_written_by_the_old_callbacks(tmp_path):
     assert _epoch(new / "last.ckpt") == 9
 
 
+def test_resume_keeps_the_val_mos_top_k(tmp_path):
+    # The callbacks of 1.9.0, where val_mos had a plain ModelCheckpoint
+    callbacks_1_9_0 = cli_module._default_callbacks()
+    callbacks_1_9_0[1] = ModelCheckpoint(
+        monitor="val_mos",
+        mode="max",
+        save_top_k=5,
+        save_last=False,
+        filename="epoch={epoch}-val_mos={val_mos:.4f}",
+        auto_insert_metric_name=False,
+    )
+    checkpoints = _fit(tmp_path, callbacks_1_9_0, max_epochs=8)
+    assert _epoch(checkpoints / "last.ckpt") == 7
+
+    _fit(
+        tmp_path,
+        cli_module._default_callbacks(),
+        max_epochs=10,
+        ckpt_path=str(checkpoints / "last.ckpt"),
+    )
+
+    # Epochs 8 and 9 are worse than the restored top 5. Without that state
+    # the callback would start over and keep them next to the old five.
+    kept = sorted(p.name for p in checkpoints.glob("epoch=*-val_mos=*.ckpt"))
+    assert [name.split("-")[0] for name in kept] == [f"epoch={e}" for e in range(5)]
+
+
 def test_training_continues_without_val_mos(tmp_path):
     checkpoints = _fit(
         tmp_path, cli_module._default_callbacks(), max_epochs=3, model_cls=_NoMosModel
