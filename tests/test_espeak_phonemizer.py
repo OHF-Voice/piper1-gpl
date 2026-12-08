@@ -145,7 +145,7 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
 def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
     """espeak-ng ends a clause at the dot of an abbreviation ("Mr.") but does not
     mark it as a sentence end; its words must not run into the next clause's."""
-    from piper import espeakbridge
+    from piper_tts import espeakbridge
 
     monkeypatch.setattr(
         espeakbridge,
@@ -155,3 +155,13 @@ def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
     assert EspeakPhonemizer().phonemize("en-us", "Mr. Smith came.") == [
         list("mˈɪstə smˈɪθ kˈeɪm."),
     ]
+
+
+def test_words_stay_apart_after_an_ellipsis() -> None:
+    """espeak-ng ends a clause at "…" with no terminator and no sentence end.
+
+    The phonemizer used to join that clause straight to the next one, so
+    "still… Anna" became one word, stˈɪlˈænə (#291).
+    """
+    sentences = EspeakPhonemizer().phonemize("en-us", "I was still… Anna came.")
+    assert "stˈɪl ˈænə" in "".join(sentences[0])
