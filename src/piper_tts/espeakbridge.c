@@ -67,7 +67,9 @@ static char *wide_to_code_page(const wchar_t *wide, UINT code_page) {
 //
 // Make espeak-ng's locale switch before it looks for the directory, so both
 // steps read the path the same way. Keep this in step with
-// espeak_ng_Initialize in libespeak-ng/speech.c.
+// espeak_ng_Initialize in libespeak-ng/speech.c. Its voice listing, which used
+// FindFirstFileA (always the ANSI code page), is patched in CMakeLists.txt to
+// read paths the same way too.
 static void set_espeak_locale(void) {
     if (setlocale(LC_CTYPE, "C.UTF-8") == NULL) {
         if (setlocale(LC_CTYPE, "UTF-8") == NULL) {
