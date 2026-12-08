@@ -6,6 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <locale.h>
+#include <windows.h>
+#endif
+
 #define CLAUSE_INTONATION_FULL_STOP 0x00000000
 #define CLAUSE_INTONATION_COMMA 0x00001000
 #define CLAUSE_INTONATION_QUESTION 0x00002000
@@ -25,6 +30,96 @@
 // Data directory espeak-ng was initialized with, or NULL before the first
 // initialize(). Guarded by the GIL, which every call here holds.
 static char *initialized_data_dir = NULL;
+
+#ifdef _WIN32
+// Wide string to a malloc'd string in code_page, or NULL if a character has
+// no exact equivalent there.
+static char *wide_to_code_page(const wchar_t *wide, UINT code_page) {
+    BOOL used_default = FALSE;
+    int size = WideCharToMultiByte(code_page, WC_NO_BEST_FIT_CHARS, wide, -1,
+                                   NULL, 0, NULL, &used_default);
+    if ((size <= 0) || used_default) {
+        return NULL;
+    }
+
+    char *result = malloc(size);
+    if (result == NULL) {
+        return NULL;
+    }
+
+    if ((WideCharToMultiByte(code_page, WC_NO_BEST_FIT_CHARS, wide, -1, result,
+                             size, NULL, &used_default) <= 0) ||
+        used_default) {
+        free(result);
+        return NULL;
+    }
+
+    return result;
+}
+
+// espeak-ng opens its data with the C runtime's narrow file functions (stat,
+// fopen), which read a path in the ANSI code page unless the locale is UTF-8.
+// Python passes UTF-8, so a data directory with non-ASCII characters, such as
+// a virtual environment under C:\Users\José, was not found: espeak-ng fell
+// back to the directory the wheel was built in and exited the process.
+//
+// Returns a malloc'd copy of the path that the C runtime can open: the path
+// in its code page, or else the 8.3 short path, which is ASCII on volumes that
+// have short names. Returns NULL when the UTF-8 path is already right, or
+// when neither works.
+static char *to_crt_path(const char *utf8_path) {
+    const unsigned char *c = (const unsigned char *)utf8_path;
+    while ((*c != 0) && (*c < 0x80)) {
+        c++;
+    }
+    if (*c == 0) {
+        return NULL; // ASCII is the same in every code page
+    }
+
+    // Same choice as the UCRT makes for narrow file names
+    if (___lc_codepage_func() == CP_UTF8) {
+        return NULL;
+    }
+    UINT code_page = AreFileApisANSI() ? GetACP() : GetOEMCP();
+    if (code_page == CP_UTF8) {
+        return NULL;
+    }
+
+    int wide_size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                        utf8_path, -1, NULL, 0);
+    if (wide_size <= 0) {
+        return NULL;
+    }
+
+    wchar_t *wide = malloc(wide_size * sizeof(wchar_t));
+    if (wide == NULL) {
+        return NULL;
+    }
+
+    char *result = NULL;
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8_path, -1, wide,
+                            wide_size) > 0) {
+        result = wide_to_code_page(wide, code_page);
+
+        if (result == NULL) {
+            DWORD short_size = GetShortPathNameW(wide, NULL, 0);
+            wchar_t *short_path =
+                (short_size > 0) ? malloc(short_size * sizeof(wchar_t)) : NULL;
+            if (short_path != NULL) {
+                DWORD short_length =
+                    GetShortPathNameW(wide, short_path, short_size);
+                if ((short_length > 0) && (short_length < short_size)) {
+                    result = wide_to_code_page(short_path, code_page);
+                }
+                free(short_path);
+            }
+        }
+    }
+
+    free(wide);
+    return result;
+}
+#endif
 
 static PyObject *py_initialize(PyObject *self, PyObject *args) {
     const char *data_dir;
@@ -54,7 +149,23 @@ static PyObject *py_initialize(PyObject *self, PyObject *args) {
     }
     memcpy(data_dir_copy, data_dir, data_dir_size);
 
-    if (espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, data_dir, 0) < 0) {
+    const char *espeak_data_dir = data_dir;
+#ifdef _WIN32
+    char *crt_data_dir = to_crt_path(data_dir);
+    if (crt_data_dir != NULL) {
+        espeak_data_dir = crt_data_dir;
+    }
+#endif
+
+    // espeak-ng copies the path, so it can be freed right after
+    int sample_rate =
+        espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, espeak_data_dir, 0);
+
+#ifdef _WIN32
+    free(crt_data_dir);
+#endif
+
+    if (sample_rate < 0) {
         free(data_dir_copy);
         PyErr_SetString(PyExc_RuntimeError, "Failed to initialize espeak-ng");
         return NULL;
