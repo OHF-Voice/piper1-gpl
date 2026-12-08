@@ -46,7 +46,14 @@ class _WorseningModel(lightning.LightningModule):  # type: ignore[name-defined]
         return DataLoader(TensorDataset(torch.randn(2, 2)), batch_size=2)
 
 
-def _fit(root, callbacks, max_epochs, ckpt_path=None):
+class _NoMosModel(_WorseningModel):
+    """Logs val_mel only, as when the MOS predictor can't load."""
+
+    def validation_step(self, batch, batch_idx):
+        self.log("val_mel", float(self.current_epoch))
+
+
+def _fit(root, callbacks, max_epochs, ckpt_path=None, model_cls=_WorseningModel):
     trainer = lightning.Trainer(
         max_epochs=max_epochs,
         callbacks=callbacks,
@@ -56,7 +63,7 @@ def _fit(root, callbacks, max_epochs, ckpt_path=None):
         enable_model_summary=False,
         accelerator="cpu",
     )
-    trainer.fit(_WorseningModel(), ckpt_path=ckpt_path)
+    trainer.fit(model_cls(), ckpt_path=ckpt_path)
     return root / "checkpoints"
 
 
@@ -105,3 +112,13 @@ def test_resume_from_a_checkpoint_written_by_the_old_callbacks(tmp_path):
         ckpt_path=str(old / "last.ckpt"),
     )
     assert _epoch(new / "last.ckpt") == 9
+
+
+def test_training_continues_without_val_mos(tmp_path):
+    checkpoints = _fit(
+        tmp_path, cli_module._default_callbacks(), max_epochs=3, model_cls=_NoMosModel
+    )
+
+    assert _epoch(checkpoints / "last.ckpt") == 2
+    assert len(list(checkpoints.glob("epoch=*-val_mel=*.ckpt"))) == 3
+    assert not list(checkpoints.glob("epoch=*-val_mos=*.ckpt"))
