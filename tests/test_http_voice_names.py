@@ -14,8 +14,11 @@ http_server = pytest.importorskip(
 
 
 @pytest.fixture
-def make_client(tmp_path: Path):
+def make_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Start the HTTP app without loading a model or opening a socket."""
+
+    # The server also searches the working directory, even with --data-dir.
+    monkeypatch.chdir(tmp_path)
 
     def create(voice_names):
         config = json.loads(
