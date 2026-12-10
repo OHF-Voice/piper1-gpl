@@ -118,6 +118,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `sk_SK-lili-medium` | CC0 | |
 | `ta_IN-google-medium` | CC BY-SA 4.0 | 40 speakers |
 | `uk_UA-lada-medium` | Apache 2.0 | New quality; `uk_UA-lada-x_low` is trained from scratch |
+| `uz_UZ-cv30fd02-medium` | CC0 | One Common Voice contributor; needs Piper 1.9.0 or higher |
 | `vi_VN-vais1000-medium` | CC BY 4.0 | |
 | `zh_CN-chaowen-medium` | CC0 | |
 
