@@ -67,6 +67,7 @@ Supported languages:
 * Türkçe, Turkey (Turkish, tr_TR)
 * украї́нська мо́ва, Ukraine (Ukrainian, uk_UA)
 * <span dir="rtl">اردو</span>, Pakistan (Urdu, ur_PK)
+* Oʻzbekcha, Uzbekistan (Uzbek, uz_UZ)
 * Tiếng Việt, Vietnam (Vietnamese, vi_VN)
 * 简体中文, China (Chinese, zh_CN)
 
