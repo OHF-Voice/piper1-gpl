@@ -162,3 +162,28 @@ def test_get_phonemes_does_not_leak_clauses() -> None:
         baseline_list = [(clause[0], clause[1], clause[2])]
         baseline = baseline_list[0]
         assert sys.getrefcount(clause) == sys.getrefcount(baseline)
+
+
+def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
+    """espeak-ng ends a clause at the dot of an abbreviation ("Mr.") but does not
+    mark it as a sentence end; its words must not run into the next clause's."""
+    from piper_tts import espeakbridge
+
+    monkeypatch.setattr(
+        espeakbridge,
+        "get_phonemes",
+        lambda text: [("mˈɪstə", "", False), ("smˈɪθ kˈeɪm", ".", True)],
+    )
+    assert EspeakPhonemizer().phonemize("en-us", "Mr. Smith came.") == [
+        list("mˈɪstə smˈɪθ kˈeɪm."),
+    ]
+
+
+def test_words_stay_apart_after_an_ellipsis() -> None:
+    """espeak-ng ends a clause at "…" with no terminator and no sentence end.
+
+    The phonemizer used to join that clause straight to the next one, so
+    "still… Anna" became one word, stˈɪlˈænə (#291).
+    """
+    sentences = EspeakPhonemizer().phonemize("en-us", "I was still… Anna came.")
+    assert "stˈɪl ˈænə" in "".join(sentences[0])

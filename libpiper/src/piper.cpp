@@ -691,6 +691,10 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
         terminator_str = ": ";
       } else if (terminator == CLAUSE_SEMICOLON) {
         terminator_str = "; ";
+      } else if ((terminator & CLAUSE_TYPE_SENTENCE) != CLAUSE_TYPE_SENTENCE) {
+        // Not a sentence boundary, for example a dot that espeak-ng read as the
+        // end of an abbreviation ("Mr.", "Dr."): keep the words apart
+        terminator_str = " ";
       }
 
       sentence_phonemes[current_idx] += terminator_str;
