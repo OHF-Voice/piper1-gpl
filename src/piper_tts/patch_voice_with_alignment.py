@@ -23,9 +23,18 @@ def add_alignment_output(
     :param model: ONNX model to modify in place.
     :param tensor_name: Name of tensor to mark as output (autodetected if None).
     :return: Name of the tensor that was marked as an output.
-    :raises ValueError: If the tensor cannot be autodetected or is already an output.
+    :raises ValueError: If the tensor does not exist, cannot be autodetected, or is already an output.
     """
     if tensor_name:
+        graph = model.graph
+        if not (
+            any(tensor_name in node.output for node in graph.node)
+            or any(value.name == tensor_name for value in graph.input)
+            or any(value.name == tensor_name for value in graph.initializer)
+            or any(value.values.name == tensor_name for value in graph.sparse_initializer)
+        ):
+            raise ValueError(f"Tensor not found in model: {tensor_name}")
+
         ceil_tensor_name = tensor_name
     else:
         ceil_tensor_names: Set[str] = set()

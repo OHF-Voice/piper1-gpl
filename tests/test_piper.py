@@ -6,6 +6,7 @@ import struct
 import sys
 import wave
 from pathlib import Path
+from typing import Optional
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -867,8 +868,9 @@ def test_synthesize_alignment_pinyin_missing_phoneme() -> None:
     ]
 
 
-def test_add_alignment_output_autodetect() -> None:
-    """Test autodetecting and marking the Ceil tensor as an output."""
+@pytest.mark.parametrize("name", [None, "w_ceil"])
+def test_add_alignment_output(name: Optional[str]) -> None:
+    """Mark the Ceil tensor as an output by name or by autodetection."""
     onnx = pytest.importorskip("onnx")
     from piper_tts.patch_voice_with_alignment import add_alignment_output
 
@@ -883,7 +885,7 @@ def test_add_alignment_output_autodetect() -> None:
     )
     assert [o.name for o in model.graph.output] == ["output"]
 
-    tensor_name = add_alignment_output(model)
+    tensor_name = add_alignment_output(model, name)
     assert tensor_name == "w_ceil"
     assert [o.name for o in model.graph.output] == ["output", "w_ceil"]
 
@@ -908,6 +910,24 @@ def test_add_alignment_output_errors() -> None:
     # Tensor already marked as an output
     with pytest.raises(ValueError):
         add_alignment_output(no_ceil, tensor_name="output")
+
+
+def test_patch_alignment_unknown_tensor_preserves_voice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An incorrect tensor name must not overwrite a working voice."""
+    onnx = pytest.importorskip("onnx")
+    from piper_tts.patch_voice_with_alignment import main
+
+    model_path = tmp_path / "voice.onnx"
+    _make_ceil_model(onnx, model_path)
+    before = model_path.read_bytes()
+    monkeypatch.setattr(
+        sys, "argv", ["patch", str(model_path), "--tensor-name", "not_a_tensor"]
+    )
+
+    assert main() == 1
+    assert model_path.read_bytes() == before
 
 
 def test_load_include_alignments_in_memory(tmp_path: Path) -> None:
