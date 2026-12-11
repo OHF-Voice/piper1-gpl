@@ -421,6 +421,36 @@ def test_output_dir_timestamps_are_unique(
     ]
 
 
+def test_output_dir_text_naming_long_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line too long for a file name gets a shortened name instead of an error."""
+    from piper_tts.__main__ import main
+
+    line = " ".join(["This is a test."] * 20)
+    assert len(line) > 255
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "piper",
+            "-m",
+            str(_TEST_VOICE),
+            "--output-dir",
+            str(tmp_path),
+            "--output-dir-naming",
+            "text",
+        ],
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO(line))
+
+    main()
+
+    # File names are limited to 255 bytes (UTF-16 code units on Windows)
+    assert [p.name for p in tmp_path.glob("*.wav")] == [f"{line[:251]}.wav"]
+
+
 @pytest.mark.parametrize("sentence_silence", [0.0, 0.15, 0.25])
 def test_synthesize_wav_sentence_silence(sentence_silence: float) -> None:
     """SynthesisConfig.sentence_silence puts silence between sentences."""

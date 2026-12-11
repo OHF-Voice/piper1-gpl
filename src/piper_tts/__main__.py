@@ -220,7 +220,8 @@ def main() -> None:
         for line in lines():
             if args.output_dir_naming == "text":
                 # WAV file is named after input text (may overwrite).
-                text = sanitize_filename(line.strip())
+                # Leave room for .wav in the 255 byte limit of file names.
+                text = sanitize_filename(line.strip(), max_len=255 - len(".wav"))
                 wav_path = output_dir / f"{text}.wav"
             else:
                 # WAV file is named with a unique timestamp. The clock can
