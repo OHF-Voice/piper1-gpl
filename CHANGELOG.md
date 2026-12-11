@@ -18,6 +18,15 @@
     - The best-by-MOS checkpoint callback raised `MisconfigurationException` at the end of the first epoch when the MOS predictor could not be loaded, for example without `torchaudio` (which the `train` extra does not install) or without network access to download it, and with `--model.mos_metric none`
     - No val_mos checkpoints are saved in that case; runs saved by 1.9.0 resume with their val_mos top 5
 
+- Make `--data-dir` replace the current directory in the `piper` command and `piper.http_server`
+    - The current directory was always searched first, so `--data-dir X` found a voice in the current directory before the one with the same name in `X`, and `POST /download` in `piper.http_server` saved voices into the current directory (the download directory defaults to the first data directory)
+    - In the Docker image, which runs in `/app` with `--data-dir /data`, voices downloaded through the server went to `/app` instead of the `/data` volume
+    - The current directory is now used only when no `--data-dir` is given; add `--data-dir .` to keep searching it as well
+
+- Keep `piper --output-dir-naming text` from failing on long lines
+    - A line longer than about 251 bytes made a file name over the 255-byte limit once `.wav` was added, and the error stopped the whole run, so the following lines got no WAV file either
+    - The name now leaves room for the extension
+
 - Return phoneme alignments for Chinese (pinyin) voices
     - `PiperVoice.synthesize(..., include_alignments=True)` expected a `PAD` after every phoneme, but pinyin voices pad only after a tone or punctuation, so the alignments were always `None`
 
