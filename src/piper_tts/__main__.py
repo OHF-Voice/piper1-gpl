@@ -109,8 +109,10 @@ def main() -> None:
         "--data-dir",
         "--data_dir",
         action="append",
-        default=[str(Path.cwd())],
-        help="Data directory to check for voice models (default: current directory)",
+        help=(
+            "Data directory to check for voice models; may be repeated "
+            "(default: current directory)"
+        ),
     )
     parser.add_argument(
         "--extra-models-dir",
@@ -126,6 +128,12 @@ def main() -> None:
     )
     args, unknown_args = parser.parse_known_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)
+
+    if not args.data_dir:
+        # Not a default of the argument: "append" would add to it, so the
+        # current directory would always come first.
+        args.data_dir = [str(Path.cwd())]
+
     _LOGGER.debug(args)
 
     if args.input_file:
