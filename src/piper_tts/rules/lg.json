@@ -1,0 +1,42 @@
+{
+  "language": "lg",
+  "name": "Luganda",
+  "orthography": "Luganda (Ganda), Bantu, Uganda. Standard orthography of 24 letters.",
+  "notes": {
+	  "<c> = /c/ and <j> = /ɟ/ (palatal stops, often realised [tʃ]/[dʒ]); <ny> = /ɲ/; <ŋ> = /ŋ/, commonly typed <ng'>; <ng> without the apostrophe is prenasalised /ŋɡ/. Long vowels are written double.",
+	  "/l/ and /r/ are one phoneme: <r> is written after <e> and <i>, <l> elsewhere. Consonant gemination and tone are phonemic; tone is not written and is not modelled here."
+  "graphemes": {
+    "a": "a",
+    "aa": "aː",
+    "b": "b",
+    "c": "c",
+    "d": "d",
+    "e": "e",
+    "ee": "eː",
+    "f": "f",
+    "g": "ɡ",
+    "i": "i",
+    "ii": "iː",
+    "j": "ɟ",
+    "k": "k",
+    "l": "l",
+    "m": "m",
+    "n": "n",
+    "ng": "ŋɡ",
+    "ng'": "ŋ",
+    "ny": "ɲ",
+    "o": "o",
+    "oo": "oː",
+    "p": "p",
+    "r": "l",
+    "s": "s",
+    "t": "t",
+    "u": "u",
+    "uu": "uː",
+    "v": "v",
+    "w": "w",
+    "y": "j",
+    "z": "z",
+    "ŋ": "ŋ"
+  }
+}
