@@ -46,7 +46,14 @@ class _WorseningModel(lightning.LightningModule):  # type: ignore[name-defined]
         return DataLoader(TensorDataset(torch.randn(2, 2)), batch_size=2)
 
 
-def _fit(root, callbacks, max_epochs, ckpt_path=None):
+class _NoMosModel(_WorseningModel):
+    """Logs val_mel only, as when the MOS predictor can't load."""
+
+    def validation_step(self, batch, batch_idx):
+        self.log("val_mel", float(self.current_epoch))
+
+
+def _fit(root, callbacks, max_epochs, ckpt_path=None, model_cls=_WorseningModel):
     trainer = lightning.Trainer(
         max_epochs=max_epochs,
         callbacks=callbacks,
@@ -56,7 +63,7 @@ def _fit(root, callbacks, max_epochs, ckpt_path=None):
         enable_model_summary=False,
         accelerator="cpu",
     )
-    trainer.fit(_WorseningModel(), ckpt_path=ckpt_path)
+    trainer.fit(model_cls(), ckpt_path=ckpt_path)
     return root / "checkpoints"
 
 
@@ -105,3 +112,40 @@ def test_resume_from_a_checkpoint_written_by_the_old_callbacks(tmp_path):
         ckpt_path=str(old / "last.ckpt"),
     )
     assert _epoch(new / "last.ckpt") == 9
+
+
+def test_resume_keeps_the_val_mos_top_k(tmp_path):
+    # The callbacks of 1.9.0, where val_mos had a plain ModelCheckpoint
+    callbacks_1_9_0 = cli_module._default_callbacks()
+    callbacks_1_9_0[1] = ModelCheckpoint(
+        monitor="val_mos",
+        mode="max",
+        save_top_k=5,
+        save_last=False,
+        filename="epoch={epoch}-val_mos={val_mos:.4f}",
+        auto_insert_metric_name=False,
+    )
+    checkpoints = _fit(tmp_path, callbacks_1_9_0, max_epochs=8)
+    assert _epoch(checkpoints / "last.ckpt") == 7
+
+    _fit(
+        tmp_path,
+        cli_module._default_callbacks(),
+        max_epochs=10,
+        ckpt_path=str(checkpoints / "last.ckpt"),
+    )
+
+    # Epochs 8 and 9 are worse than the restored top 5. Without that state
+    # the callback would start over and keep them next to the old five.
+    kept = sorted(p.name for p in checkpoints.glob("epoch=*-val_mos=*.ckpt"))
+    assert [name.split("-")[0] for name in kept] == [f"epoch={e}" for e in range(5)]
+
+
+def test_training_continues_without_val_mos(tmp_path):
+    checkpoints = _fit(
+        tmp_path, cli_module._default_callbacks(), max_epochs=3, model_cls=_NoMosModel
+    )
+
+    assert _epoch(checkpoints / "last.ckpt") == 2
+    assert len(list(checkpoints.glob("epoch=*-val_mel=*.ckpt"))) == 3
+    assert not list(checkpoints.glob("epoch=*-val_mos=*.ckpt"))

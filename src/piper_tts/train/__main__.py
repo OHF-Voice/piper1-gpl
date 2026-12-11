@@ -31,6 +31,25 @@ _MODEL_PARAMS = {
 _MONITOR = "val_mel"
 
 
+class _OptionalMetricCheckpoint(ModelCheckpoint):
+    """Skips epochs where its metric wasn't logged.
+
+    Lightning raises instead once validation has run.
+    """
+
+    def _save_topk_checkpoint(self, trainer, monitor_candidates) -> None:
+        if self.monitor in monitor_candidates:
+            super()._save_topk_checkpoint(trainer, monitor_candidates)
+
+    @property
+    def state_key(self) -> str:
+        # Lightning stores callback state under a key that starts with the class
+        # name. Use ModelCheckpoint's, so a run saved by 1.9.0 and earlier (a
+        # plain ModelCheckpoint) resumes with its best val_mos checkpoints.
+        key = super().state_key
+        return ModelCheckpoint.__qualname__ + key[len(type(self).__qualname__) :]
+
+
 def _default_callbacks() -> list:
     """Fresh checkpoint callbacks; each holds per-run state, so never share."""
     return [
@@ -45,9 +64,8 @@ def _default_callbacks() -> list:
         # Also keep the best-by-perceptual-quality checkpoints. "val_mos" (UTMOS)
         # tracks audible artifacts that mel L1 misses, so its winner is often the
         # better-sounding model. If the MOS predictor can't be loaded, val_mos is
-        # never logged and this callback simply finds nothing to save (Lightning
-        # warns once and skips) -- it does not interfere with the others.
-        ModelCheckpoint(
+        # never logged and this callback simply saves nothing.
+        _OptionalMetricCheckpoint(
             monitor="val_mos",
             mode="max",
             save_top_k=5,
