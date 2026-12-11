@@ -44,6 +44,38 @@ def test_piper_tts_does_not_import_piper() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_piper_tts_source_has_no_piper_imports() -> None:
+    """No module under piper_tts (including lazy imports) may import piper."""
+    result = _run(
+        """
+        import ast
+        from pathlib import Path
+
+        import piper_tts
+
+        assert piper_tts.__file__ is not None
+        package_dir = Path(piper_tts.__file__).parent
+        offenders = []
+        for path in sorted(package_dir.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name == "piper" or alias.name.startswith("piper."):
+                            offenders.append(f"{path}:{node.lineno}: import {alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    if node.level == 0 and node.module and (
+                        node.module == "piper" or node.module.startswith("piper.")
+                    ):
+                        offenders.append(f"{path}:{node.lineno}: from {node.module}")
+        assert not offenders, "\\n".join(offenders)
+        """,
+        "-W",
+        "error::DeprecationWarning",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_same_objects() -> None:
     result = _run(
         """
