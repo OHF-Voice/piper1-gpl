@@ -252,3 +252,20 @@ def test_download_cached_voice(tmp_path: Path, voice_server: VoiceServer) -> Non
     download_voices.download_voice(_VOICE, tmp_path)
 
     assert not voice_server.requested
+
+
+@pytest.mark.parametrize("empty_extension", _PAYLOADS)
+def test_empty_redownload_keeps_working_voice(
+    tmp_path: Path, empty_extension: str
+) -> None:
+    """An empty HTTP success response must not replace a working voice."""
+    original_files = {f"{_VOICE}{ext}": data for ext, data in _PAYLOADS.items()}
+    for name, data in original_files.items():
+        (tmp_path / name).write_bytes(data)
+
+    fake = FakeUrlopen({f"{empty_extension}?": b"", _VOICE: b"replacement"})
+    with patch.object(download_voices, "urlopen", fake):
+        with pytest.raises(ContentTooShortError):
+            download_voices.download_voice(_VOICE, tmp_path, force_redownload=True)
+
+    assert _dir_contents(tmp_path) == original_files
