@@ -22,7 +22,7 @@ typedef uint32_t char32_t;
 #include <stddef.h>
 #endif
 
-#if defined(WIN32) && (defined(__GNUC__) || defined(_MSC_VER))
+#if !defined(_PIPER_ARC) && (defined(WIN32) && (defined(__GNUC__) || defined(_MSC_VER)))
 #if defined(BUILDING_LIBPIPER)
 #define EXPORT_SYMBOL __declspec(dllexport)
 #else
