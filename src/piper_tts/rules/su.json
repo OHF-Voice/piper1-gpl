@@ -1,0 +1,38 @@
+{
+  "language": "su",
+  "name": "Sundanese",
+  "orthography": "Sundanese in Latin script.",
+  "notes": [
+    "7-vowel system: a, i, u, e (schwa), é (/e/), eu (/ɨ/), o.",
+	"Word-final K → /ʔ/. NG = /ŋ/; NY = /ɲ/."
+  ],
+  "graphemes": {
+    "a": "a",
+    "b": "b",
+    "c": "tʃ",
+    "d": "d",
+    "e": "ə",
+    "é": "e",
+    "eu": "ɨ",
+    "f": "f",
+    "g": "ɡ",
+    "h": "h",
+    "i": "i",
+    "j": "dʒ",
+    "k": "k",
+    "l": "l",
+    "m": "m",
+    "n": "n",
+    "ng": "ŋ",
+    "ny": "ɲ",
+    "o": "o",
+    "p": "p",
+    "r": "r",
+    "s": "s",
+    "t": "t",
+    "u": "u",
+    "w": "w",
+    "y": "j",
+    "z": "z"
+  }
+}

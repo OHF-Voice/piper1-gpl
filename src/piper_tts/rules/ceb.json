@@ -1,0 +1,36 @@
+{
+  "language": "ceb",
+  "name": "Cebuano",
+  "orthography": "Cebuano (Sinugboanong Binisayâ), Philippine (Austronesian).",
+  "notes":
+	"Modern Cebuano uses 20 letters of the Latin alphabet; c f j q v x z are reserved for loanwords (⟨j⟩ = /dʒ/ is kept here because it is frequent in borrowings).",
+	"The digraph ⟨ng⟩ is the velar nasal /ŋ/.",
+	"Five vowels a e i o u; /e/~/i/ and /o/~/u/ overlap heavily and are given as ordered allophones.",
+	"The glottal stop /ʔ/ is phonemic but inconsistently written — when written it appears as a hyphen or an apostrophe, both mapped here.",
+	"Stress is phonemic but not written; diphthongs /aj uj aw iw/ fall out of the vowel+glide graphemes."
+  "graphemes": {
+    "'": "ʔ",
+    "-": "ʔ",
+    "a": "a",
+    "b": "b",
+    "d": "d",
+    "e": "ɛ",
+    "g": "ɡ",
+    "h": "h",
+    "i": "i",
+    "j": "dʒ",
+    "k": "k",
+    "l": "l",
+    "m": "m",
+    "n": "n",
+    "ng": "ŋ",
+    "o": "o",
+    "p": "p",
+    "r": "ɾ",
+    "s": "s",
+    "t": "t",
+    "u": "u",
+    "w": "w",
+    "y": "j"
+  }
+}
