@@ -354,7 +354,12 @@ class PiperVoice:
                     # Start new sentence
                     phonemes.append([])
 
-                if (i > 0) and (text_parts[i - 1].endswith(" ")):
+                # A preceding raw block may have added this separator already.
+                if (
+                    (i > 0)
+                    and text_parts[i - 1].endswith(" ")
+                    and phonemes[-1][-1:] != [" "]
+                ):
                     phonemes[-1].append(" ")
 
                 phonemes[-1].extend(

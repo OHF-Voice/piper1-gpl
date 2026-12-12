@@ -546,6 +546,13 @@ def test_raw_phonemes() -> None:
     assert phonemes_str == "bˈætmæn ɪz bɹˈuːs wˈe‍ɪn"
 
 
+def test_adjacent_raw_phonemes() -> None:
+    """Two raw blocks share the word boundary between them."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    assert voice.phonemize("[[a]] [[b]]") == voice.phonemize("[[a b]]")
+    assert voice.phonemize("[[a]][[b]]") == voice.phonemize("[[ab]]")
+
+
 def test_raw_phonemes_match_espeak() -> None:
     """Test that [[ raw phonemes ]] are split like espeak-ng output."""
     voice = PiperVoice.load(_TEST_VOICE)
