@@ -88,6 +88,7 @@ def test_http_data_dir_replaces_cwd(
     )
 
     _add_voice(tmp_path / "cwd", "cwd_voice")
+    (tmp_path / "cwd" / "default").mkdir()
     _add_voice(tmp_path / "data", "default")
     data_dir = tmp_path / "data"
     monkeypatch.chdir(tmp_path / "cwd")
@@ -112,3 +113,17 @@ def test_http_data_dir_replaces_cwd(
 
     assert download.status_code == 200
     assert Path(dl.call_args.args[1]) == data_dir
+
+
+def test_cli_skips_directories_named_like_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "voice").mkdir()
+    (tmp_path / "first" / "voice.onnx").mkdir(parents=True)
+    model = _add_voice(tmp_path / "second", "voice")
+
+    assert _cli_model_path(
+        monkeypatch,
+        ["-m", "voice", "--data-dir", "first", "--data-dir", str(tmp_path / "second")],
+    ) == model

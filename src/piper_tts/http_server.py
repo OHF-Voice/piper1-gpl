@@ -97,17 +97,17 @@ def main() -> None:
 
     # Download voice if file doesn't exist
     model_path = Path(args.model)
-    if not model_path.exists():
+    if not model_path.is_file():
         # Look in data directories
         voice_name = args.model
         for data_dir in args.data_dir:
             maybe_model_path = Path(data_dir) / f"{voice_name}.onnx"
             _LOGGER.debug("Checking '%s'", maybe_model_path)
-            if maybe_model_path.exists():
+            if maybe_model_path.is_file():
                 model_path = maybe_model_path
                 break
 
-    if not model_path.exists():
+    if not model_path.is_file():
         raise ValueError(
             f"Unable to find voice: {model_path} (use piper_tts.download_voices)"
         )
@@ -331,7 +331,7 @@ def main() -> None:
         if voice is None:
             for data_dir in args.data_dir:
                 maybe_model_path = Path(data_dir) / f"{model_id}.onnx"
-                if maybe_model_path.exists():
+                if maybe_model_path.is_file():
                     _LOGGER.debug("Loading voice %s", model_id)
                     voice = PiperVoice.load(
                         maybe_model_path,
