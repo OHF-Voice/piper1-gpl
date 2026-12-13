@@ -51,6 +51,7 @@ CC0 as well, so nothing in the chain asks anything of you.
 | `ar_JO-clartts-medium` | CC BY 4.0 |
 | `bg_BG-dimitar-medium` | CC0 |
 | `de_DE-thorsten-medium` | CC0 |
+| `de_DE-thorsten_emotional-medium` | CC0. 8 emotions as speakers, fine-tuned from `de_DE-thorsten-medium` |
 | `en_GB-northern_english_male-medium` | CC BY-SA 4.0 |
 | `en_US-joe-medium` | CC0 |
 | `en_US-mike-medium` | CC0 |
@@ -187,8 +188,8 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
 * **Everything fine-tuned from lessac or ryan.** That includes
   `en_US-libritts_r-medium` and `es_AR-daniela-high`, and, through an
   intermediate voice, `fa_IR-ganji` and `fa_IR-ganji_adabi` (from amir),
-  `lt_LT-reginute1` and `lt_LT-ingute` (from irina), `sv_SE-lisa` (from
-  the earlier talesyntese), and `de_DE-thorsten_emotional` (from the earlier thorsten).
+  `lt_LT-reginute1` and `lt_LT-ingute` (from irina), and `sv_SE-lisa` (from
+  the earlier talesyntese).
   These voices are being retrained over time.
 * **Non-commercial datasets**, whatever the base. Examples are hfc_female,
   hfc_male, ryan, semaine, l2arctic, saspeech, kss, hi_fi_captain, tsync2,
