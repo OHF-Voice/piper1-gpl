@@ -108,6 +108,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `hu_HU-berta-medium` | CC0 | |
 | `it_IT-paola-medium` | CC0 | Retrained on a different recording set than the earlier paola |
 | `kn_IN-google-medium` | CC BY-SA 4.0 | 45 speakers |
+| `ml_IN-google-medium` | CC BY-SA 4.0 | 38 speakers |
 | `mr_IN-google-medium` | CC BY-SA 4.0 | 9 speakers |
 | `ne_NP-google-medium` | CC BY-SA 4.0 | 18 speakers; `ne_NP-google-x_low` is trained from scratch |
 | `nl_BE-nathalie-medium` | CC0 | |
