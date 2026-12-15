@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.9.2
+
+- Give GPU memory back after each utterance when running on CUDA (#102)
+    - onnxruntime's CUDA memory arena grew to fit the longest utterance and kept that memory for as long as the voice was loaded, so after one long text `piper.http_server` and other long-running processes held gigabytes of GPU memory, and later runs could fail with CUDA out of memory
+    - Voices on CUDA now release the unused arena memory after every run; on an RTX 2080 Ti, a 163 s utterance left 4144 MiB in use before and 304 MiB now, with no change in synthesis time
+    - CPU inference is unchanged
+
+- Diacritize long Arabic text instead of failing
+    - Arabic voices raised `TashkeelError: Text length cannot exceed 12000` for any text over 12000 characters, so a long paragraph passed to `PiperVoice.synthesize` or `POST /synthesize` was not spoken
+    - Text over the limit is now diacritized in sentence chunks, as libtashkeel does; shorter text gives the same output as before
+
+- Put one word boundary between adjacent raw phoneme blocks
+    - `[[ a ]] [[ b ]]` gave two spaces between the blocks, so it did not produce the same phonemes as `[[ a b ]]`; it does now
+
+- Skip directories when looking for a voice model
+    - In the `piper` command and `piper.http_server`, a directory named like the voice (`-m voice` with a `voice/` directory in the current directory, or a `voice.onnx/` directory in an earlier `--data-dir`) was taken as the model and the voice failed to load; only files are considered now
+
+- Keep cached voices when a download comes back empty
+    - An empty response for the model or its config is now an error, so `piper.download_voices --force-redownload` no longer replaces a working voice with an empty file
+
+- Leave the model untouched when `piper.patch_voice_with_alignment --tensor-name` names a tensor that does not exist
+    - The model used to be saved anyway, and the patched file failed to load; the command now reports the missing tensor and exits with an error
+
 ## 1.9.1
 
 - Fix a memory leak in the espeak-ng phonemizer (#421)
