@@ -56,6 +56,30 @@ def _preload_cuda_libraries() -> None:
         _LOGGER.debug("Failed to preload CUDA libraries", exc_info=True)
 
 
+def _cuda_run_options(
+    session: onnxruntime.InferenceSession,
+) -> Optional[onnxruntime.RunOptions]:
+    """Run options that give the CUDA arena's free memory back after each run.
+
+    The arena grows to fit the longest utterance and otherwise keeps that
+    memory for the life of the session.
+    """
+    try:
+        if "CUDAExecutionProvider" not in session.get_providers():
+            return None
+
+        cuda_options = session.get_provider_options().get("CUDAExecutionProvider", {})
+        device_id = cuda_options.get("device_id", "0")
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+
+    run_options = onnxruntime.RunOptions()
+    run_options.add_run_config_entry(
+        "memory.enable_memory_arena_shrinkage", f"gpu:{device_id}"
+    )
+    return run_options
+
+
 @dataclass
 class PhonemeAlignment:
     phoneme: str
@@ -178,6 +202,9 @@ class PiperVoice:
     use_tashkeel: bool = True
     tashkeel_diacritizier: Optional[TashkeelDiacritizer] = None
     taskeen_threshold: Optional[float] = 0.8
+
+    def __post_init__(self) -> None:
+        self._run_options = _cuda_run_options(self.session)
 
     @staticmethod
     def load(
@@ -660,10 +687,10 @@ class PiperVoice:
             args["sid"] = sid
 
         # Synthesize through onnx
-        result = self.session.run(
-            None,
-            args,
-        )
+        if self._run_options is None:
+            result = self.session.run(None, args)
+        else:
+            result = self.session.run(None, args, self._run_options)
         audio = result[0].squeeze()
         if not include_alignments:
             return audio

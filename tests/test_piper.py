@@ -85,6 +85,54 @@ def test_load_voice_cpu_skips_cuda_preload() -> None:
     preload_dlls.assert_not_called()
 
 
+class _ReportsCuda:
+    """A CPU session that reports the CUDA provider and records run options."""
+
+    def __init__(self, session, device_id: str) -> None:
+        self._session = session
+        self._device_id = device_id
+        self.run_options: list = []
+
+    def get_providers(self) -> list[str]:
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+    def get_provider_options(self) -> dict:
+        return {"CUDAExecutionProvider": {"device_id": self._device_id}}
+
+    def run(self, output_names, input_feed, run_options=None):
+        self.run_options.append(run_options)
+        return self._session.run(output_names, input_feed)
+
+
+@pytest.mark.parametrize("device_id", ["0", "1"])
+def test_cuda_arena_shrinks_after_each_run(device_id: str) -> None:
+    """Test that CUDA runs give unused arena memory back (#102)."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    voice.session = _ReportsCuda(voice.session, device_id)
+    voice.__post_init__()
+
+    list(voice.synthesize("Test 1. Test 2."))
+
+    assert len(voice.session.run_options) == 2
+    for run_options in voice.session.run_options:
+        assert (
+            run_options.get_run_config_entry("memory.enable_memory_arena_shrinkage")
+            == f"gpu:{device_id}"
+        )
+
+
+def test_cpu_runs_without_run_options() -> None:
+    """Test that CPU sessions are run without run options."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    assert voice._run_options is None  # pylint: disable=protected-access
+
+    with patch.object(voice, "session", wraps=voice.session) as session:
+        list(voice.synthesize("Test."))
+
+    assert session.run.call_count == 1
+    assert len(session.run.call_args.args) == 2
+
+
 def test_phonemize_synthesize() -> None:
     """Test phonemizing and synthesizing."""
     voice = PiperVoice.load(_TEST_VOICE)
