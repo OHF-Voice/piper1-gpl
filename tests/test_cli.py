@@ -153,3 +153,27 @@ def test_extra_models_dir(
     assert [voice.download_dir for voice in voices] == [
         tmp_path / (extra_models_dir or "")
     ]
+
+
+@pytest.mark.parametrize("text", ["Hello", "--version", "a -- b"])
+def test_text_after_option_separator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    """The option separator is not part of the text to synthesize."""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "piper",
+            "-m",
+            str(_TESTS_DIR / "test_voice.onnx"),
+            "--output-dir",
+            str(tmp_path),
+            "--output-dir-naming",
+            "text",
+            "--",
+            text,
+        ],
+    )
+    main()
+    assert [path.name for path in tmp_path.glob("*.wav")] == [f"{text}.wav"]
