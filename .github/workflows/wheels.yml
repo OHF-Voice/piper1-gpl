@@ -3,12 +3,27 @@ name: Build
 
 on:
   workflow_dispatch:
+  # A release PR bumps the version in setup.py, so the wheels are built and
+  # tested on every platform before the tag is pushed. Few other PRs touch
+  # setup.py, which keeps this matrix off ordinary pushes.
+  pull_request:
+    branches:
+      - main
+    paths:
+      - setup.py
+      - .github/workflows/wheels.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # Report every platform, not just the first to fail
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15-intel, macos-latest]
 
