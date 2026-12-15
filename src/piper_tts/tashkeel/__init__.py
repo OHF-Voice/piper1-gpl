@@ -6,6 +6,7 @@ Ported with the help of ChatGPT 2025-05-01.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Optional, Union
 
@@ -21,6 +22,10 @@ HARAKAT_CHARS = {"\u064c", "\u064d", "\u064e", "\u064f", "\u0650", "\u0651", "\u
 ARABIC_DIACRITICS = set(map(chr, [1618, 1617, 1614, 1615, 1616, 1611, 1612, 1613]))
 NORMALIZED_DIAC_MAP = {"َّ": "َّ", "ًّ": "ًّ", "ُّ": "ُّ", "ٌّ": "ٌّ", "ِّ": "ِّ", "ٍّ": "ٍّ"}
 SUKOON = chr(0x652)
+
+# Whitespace after a sentence-final mark (Arabic question mark and semicolon
+# included) is where a text over CHAR_LIMIT is cut first.
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?\u061f\u061b\u2026])(\s+)")
 
 
 class TashkeelError(Exception):
@@ -64,6 +69,24 @@ class TashkeelDiacritizer:
         """Add diacritics using libtashkeel."""
         text = text.strip()
 
+        if len(text) <= CHAR_LIMIT:
+            return self._diacritize_chunk(text, taskeen_threshold)
+
+        # libtashkeel segments the text into sentences before inference, so the
+        # limit only applies to one sentence. Cut here the same way instead of
+        # failing a whole synthesis on a long paragraph.
+        output: list[str] = []
+        for chunk in _split_long_text(text, CHAR_LIMIT):
+            core = chunk.strip()
+            start = chunk.index(core)
+            output.append(chunk[:start])
+            output.append(self._diacritize_chunk(core, taskeen_threshold))
+            output.append(chunk[start + len(core) :])
+
+        return "".join(output)
+
+    def _diacritize_chunk(self, text: str, taskeen_threshold=None) -> str:
+        """Add diacritics to a stripped text of at most CHAR_LIMIT characters."""
         if len(text) > CHAR_LIMIT:
             raise TashkeelError(f"Text length cannot exceed {CHAR_LIMIT}")
 
@@ -210,3 +233,38 @@ class TashkeelDiacritizer:
             for i in target_ids
             if i not in self.target_id_meta_chars
         ]
+
+
+def _split_long_text(text: str, limit: int) -> list[str]:
+    """Split text into chunks of at most ``limit`` characters.
+
+    Chunks end after a sentence when possible, and otherwise at whitespace, so
+    joining them gives back ``text`` exactly.
+    """
+    # re.split with a capturing group keeps the whitespace as its own item
+    parts = _SENTENCE_BREAK.split(text)
+    sentences = ["".join(parts[i : i + 2]) for i in range(0, len(parts), 2)]
+
+    chunks: list[str] = []
+    current = ""
+    for sentence in sentences:
+        while len(sentence) > limit:
+            # One sentence over the limit: cut at the last space within it
+            cut = sentence.rfind(" ", 0, limit + 1)
+            cut = limit if cut <= 0 else cut + 1
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.append(sentence[:cut])
+            sentence = sentence[cut:]
+
+        if len(current) + len(sentence) > limit:
+            chunks.append(current)
+            current = ""
+
+        current += sentence
+
+    if current:
+        chunks.append(current)
+
+    return chunks
