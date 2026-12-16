@@ -1,13 +1,24 @@
+import inspect
 import logging
+from pathlib import Path
 
 import torch
 from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.cli import LightningCLI
 
+from .checkpoint import allow_checkpoint_paths
 from .vits.dataset import VitsDataModule
 from .vits.lightning import VitsModel
 
 _LOGGER = logging.getLogger(__package__)
+
+# Hyperparameters a checkpoint can still pass to VitsModel
+_MODEL_PARAMS = {
+    name
+    for name, param in inspect.signature(VitsModel.__init__).parameters.items()
+    if (name != "self")
+    and (param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD))
+}
 
 # Checkpoint-selection signal. The raw mel L1 ("val_mel") tracks reconstruction
 # fidelity and trends down as the model improves, so it is a reasonable key for
@@ -18,6 +29,25 @@ _LOGGER = logging.getLogger(__package__)
 # final checkpoint by listening (and/or by "val_mos"). Override from the
 # LightningCLI config if you want different behavior.
 _MONITOR = "val_mel"
+
+
+class _OptionalMetricCheckpoint(ModelCheckpoint):
+    """Skips epochs where its metric wasn't logged.
+
+    Lightning raises instead once validation has run.
+    """
+
+    def _save_topk_checkpoint(self, trainer, monitor_candidates) -> None:
+        if self.monitor in monitor_candidates:
+            super()._save_topk_checkpoint(trainer, monitor_candidates)
+
+    @property
+    def state_key(self) -> str:
+        # Lightning stores callback state under a key that starts with the class
+        # name. Use ModelCheckpoint's, so a run saved by 1.9.0 and earlier (a
+        # plain ModelCheckpoint) resumes with its best val_mos checkpoints.
+        key = super().state_key
+        return ModelCheckpoint.__qualname__ + key[len(type(self).__qualname__) :]
 
 
 def _default_callbacks() -> list:
@@ -34,9 +64,8 @@ def _default_callbacks() -> list:
         # Also keep the best-by-perceptual-quality checkpoints. "val_mos" (UTMOS)
         # tracks audible artifacts that mel L1 misses, so its winner is often the
         # better-sounding model. If the MOS predictor can't be loaded, val_mos is
-        # never logged and this callback simply finds nothing to save (Lightning
-        # warns once and skips) -- it does not interfere with the others.
-        ModelCheckpoint(
+        # never logged and this callback simply saves nothing.
+        _OptionalMetricCheckpoint(
             monitor="val_mos",
             mode="max",
             save_top_k=5,
@@ -71,9 +100,55 @@ class VitsLightningCLI(LightningCLI):
         parser.link_arguments("model.win_length", "data.win_length")
         parser.link_arguments("model.segment_size", "data.segment_size")
 
+    def _parse_ckpt_path(self) -> None:
+        """Merge --ckpt_path's hyperparameters into the config, minus stale ones.
+
+        LightningCLI calls this before instantiating the model. Its own version
+        merges every saved hyperparameter, and the parser rejects any that
+        VitsModel no longer takes. Checkpoints from the original piper_train
+        have dozens of them (sample_bytes, dataset_dir, and every Trainer
+        argument of the time), so they are dropped here. The rest still
+        override --model.* flags, as they do in LightningCLI.
+        """
+        if not self.config.get("subcommand"):
+            return
+        ckpt_path = self.config[self.config.subcommand].get("ckpt_path")
+        if not (ckpt_path and Path(ckpt_path).is_file()):
+            return
+
+        allow_checkpoint_paths()
+        ckpt = torch.load(ckpt_path, weights_only=True, map_location="cpu")
+        hparams = ckpt.get("hyper_parameters", {})
+        hparams.pop("_instantiator", None)
+        # VitsModel takes "dataset" but ignores it. piper_train saved a list of
+        # paths there, which the config cannot serialize.
+        hparams.pop("dataset", None)
+
+        stale = sorted(set(hparams) - _MODEL_PARAMS)
+        if stale:
+            _LOGGER.info(
+                "Ignoring hyperparameters in %s that VitsModel no longer takes: %s",
+                ckpt_path,
+                ", ".join(stale),
+            )
+            hparams = {k: v for k, v in hparams.items() if k in _MODEL_PARAMS}
+
+        if not hparams:
+            return
+
+        try:
+            self.config = self.parser.parse_object(
+                {self.config.subcommand: {"model": hparams}}, self.config
+            )
+        except SystemExit:
+            _LOGGER.error("Parsing of ckpt_path hyperparameters failed")
+            raise
+
 
 def main():
     logging.basicConfig(level=logging.INFO)
+    # Trainer.fit loads --ckpt_path again, with weights_only=True by default
+    allow_checkpoint_paths()
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     torch.backends.cudnn.deterministic = False

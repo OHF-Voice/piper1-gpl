@@ -198,6 +198,12 @@ def _download_file(url: str, path: Path) -> None:
             shutil.copyfileobj(response, output_file)
             num_bytes = output_file.tell()
 
+        if num_bytes == 0:
+            raise ContentTooShortError(
+                f"Downloaded an empty voice file from '{url}'",
+                None,  # type: ignore[arg-type]
+            )
+
         # urlopen stops quietly when the connection drops, so a truncated
         # response would otherwise look like a complete (and cached) file.
         content_length = response.headers.get("Content-Length")

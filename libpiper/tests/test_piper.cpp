@@ -188,6 +188,48 @@ TEST_F(PiperTest, MultiSentence) {
   piper_free(synth);
 }
 
+// Each chunk's phonemes must describe that chunk's sentence only, so the
+// documented walk (N repeated codepoints up to a 0, then N ids) covers
+// exactly num_phoneme_ids. Earlier sentences must not leak into later chunks.
+TEST_F(PiperTest, MultiSentencePhonemesMatchIds) {
+  piper_synthesizer *synth =
+      piper_create(assets->modelPath().string().c_str(),
+                   assets->configPath().string().c_str(),
+                   PiperTestAssets::espeakDataPath().string().c_str());
+  ASSERT_NE(synth, nullptr);
+
+  int result = piper_synthesize_start(
+      synth, "This is a test. This is another test. And a third one.", nullptr);
+  ASSERT_EQ(result, PIPER_OK);
+
+  std::size_t num_chunks = 0;
+  piper_audio_chunk chunk;
+  do {
+    result = piper_synthesize_next(synth, &chunk);
+    ASSERT_EQ(result, chunk.is_last ? PIPER_DONE : PIPER_OK);
+    num_chunks++;
+
+    std::size_t ids_walked = 0;
+    std::size_t group_size = 0;
+    for (std::size_t i = 0; i < chunk.num_phonemes; i++) {
+      if (chunk.phonemes[i] == 0) {
+        ids_walked += group_size;
+        group_size = 0;
+      } else {
+        group_size++;
+      }
+    }
+    ids_walked += group_size;
+
+    EXPECT_EQ(ids_walked, chunk.num_phoneme_ids)
+        << "chunk " << (num_chunks - 1);
+  } while (!chunk.is_last);
+
+  ASSERT_EQ(num_chunks, 3);
+
+  piper_free(synth);
+}
+
 TEST_F(PiperTest, EmptyText) {
   piper_synthesizer *synth =
       piper_create(assets->modelPath().string().c_str(),

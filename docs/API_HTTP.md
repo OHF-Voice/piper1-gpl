@@ -3,23 +3,24 @@
 Install the necessary dependencies:
 
 ``` sh
-python3 -m pip install piper-tts[http]
+python3 -m pip install 'piper-tts[http]'
 ```
 
 Download a voice, for example:
 
 ``` sh
-python3 -m piper.download_voices en_US-lessac-medium
+python3 -m piper_tts.download_voices en_US-lessac-medium
 ```
 
 Run the web server:
 
 ``` sh
-python3 -m piper.http_server -m en_US-lessac-medium
+python3 -m piper_tts.http_server -m en_US-lessac-medium
 ```
 
 This will start an HTTP server on port 5000 (use `--host` and `--port` to override).
 If you have voices in a different directory, use `--data-dir <DIR>`
+Some voices download extra models, like the g2pW model of Chinese voices, to the current directory; use `--extra-models-dir <DIR>` to keep them elsewhere.
 
 ## Web Interface
 
@@ -61,6 +62,7 @@ The JSON data fields are:
 * `length_scale` (optional) - speaking speed; defaults to 1
 * `noise_scale` (optional) - speaking variability
 * `noise_w_scale` (optional) - phoneme width variability
+* `sentence_silence` (optional) - seconds of silence between sentences; defaults to `--sentence-silence` (0)
 
 Fields that are left out fall back to the matching command-line argument, and then
 to the voice config. See `/info` for the defaults of the current voice.
@@ -76,3 +78,10 @@ and, optionally, `force_redownload: true`. The response is the name used for the
 downloaded files. If the requested name is an alias for a renamed voice, the
 response contains its current name. Use that returned name as the `voice` field
 in subsequent `/synthesize` requests.
+
+Check that the server is up with `GET /health`, which returns `{"status": "healthy"}`
+without synthesizing anything or reading the data directories:
+
+``` sh
+curl localhost:5000/health
+```

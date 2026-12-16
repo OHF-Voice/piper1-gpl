@@ -1,11 +1,13 @@
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -44,31 +46,29 @@ auto main(int argc, char *argv[]) -> int {
 
     // Get the path to the piper executable so we can locate espeak-ng-data,
     // etc. next to it.
-#ifdef _MSC_VER
-    auto exePath = []() -> filesystem::path {
-      wchar_t moduleFileName[MAX_PATH] = {0};
-      GetModuleFileNameW(nullptr, moduleFileName, std::size(moduleFileName));
-      return filesystem::path(moduleFileName);
-    }();
+    if (!runConfig.eSpeakDataPath) {
+      const auto exePath = []() -> filesystem::path {
+#ifdef _WIN32
+        wchar_t moduleFileName[MAX_PATH] = {0};
+        GetModuleFileNameW(nullptr, moduleFileName, std::size(moduleFileName));
+        return {moduleFileName};
+#elif defined(__APPLE__)
+        // NOLINTNEXTLINE(modernize-avoid-c-arrays)
+        char moduleFileName[PATH_MAX] = {0};
+        uint32_t moduleFileNameSize = std::size(moduleFileName);
+        _NSGetExecutablePath(moduleFileName, &moduleFileNameSize);
+        return {moduleFileName};
+#elif defined(__QNXNTO__)
+        std::ifstream executable("/proc/self/exefile");
+        std::string path;
+        if (!std::getline(executable, path, '\0') || path.empty()) {
+          throw std::runtime_error("Could not read Piper executable path");
+        }
+        return {path};
 #else
-#ifdef __APPLE__
-    auto exePath = []() -> filesystem::path {
-      // NOLINTNEXTLINE(modernize-avoid-c-arrays)
-      char moduleFileName[PATH_MAX] = {0};
-      uint32_t moduleFileNameSize = std::size(moduleFileName);
-      _NSGetExecutablePath(moduleFileName, &moduleFileNameSize);
-      return {moduleFileName};
-    }();
-#else
-    auto exePath = filesystem::canonical("/proc/self/exe");
+        return filesystem::canonical("/proc/self/exe");
 #endif
-#endif
-
-    if (runConfig.eSpeakDataPath) {
-      // User provided path
-      // No change needed, it's already a path
-    } else {
-      // Assume next to piper executable
+      }();
       runConfig.eSpeakDataPath =
           std::filesystem::absolute(
               exePath.parent_path().append("espeak-ng-data"))

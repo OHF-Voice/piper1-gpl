@@ -6,16 +6,19 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from piper import PiperConfig
+from piper_tts import PiperConfig
 
 http_server = pytest.importorskip(
-    "piper.http_server", reason="Flask (the http extra) is not installed"
+    "piper_tts.http_server", reason="Flask (the http extra) is not installed"
 )
 
 
 @pytest.fixture
-def make_client(tmp_path: Path):
+def make_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Start the HTTP app without loading a model or opening a socket."""
+
+    # The server also searches the working directory, even with --data-dir.
+    monkeypatch.chdir(tmp_path)
 
     def create(voice_names):
         config = json.loads(
@@ -32,7 +35,7 @@ def make_client(tmp_path: Path):
             patch(
                 "sys.argv",
                 [
-                    "piper.http_server",
+                    "piper_tts.http_server",
                     "--model",
                     str(tmp_path / f"{voice_names[0]}.onnx"),
                     "--data-dir",

@@ -6,7 +6,9 @@ RUN apt-get update && \
 
 WORKDIR /app
 
-COPY pyproject.toml setup.py CMakeLists.txt MANIFEST.in README.md ./
+COPY pyproject.toml setup.py CMakeLists.txt MANIFEST.in README.md COPYING ./
+COPY licenses/ ./licenses/
+COPY src/piper_tts/ ./src/piper_tts/
 COPY src/piper/ ./src/piper/
 COPY script/setup script/dev_build script/package ./script/
 RUN script/setup --dev
@@ -17,12 +19,16 @@ RUN script/package
 
 FROM python:3.12-slim
 
+# Extra languages to install, such as "zh" or "zh,ja,th"
+ARG lang=
+
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
 WORKDIR /app
 COPY --from=builder /app/dist/piper_tts-*linux*.whl ./dist/
-RUN pip3 install ./dist/piper_tts-*linux*.whl
-RUN pip3 install 'flask>=3,<4'
+RUN WHEEL="$(ls ./dist/piper_tts-*linux*.whl)" && \
+    EXTRAS="http${lang:+,${lang}}" && \
+    pip3 install "${WHEEL}[${EXTRAS}]"
 
 COPY docker/entrypoint.sh /
 

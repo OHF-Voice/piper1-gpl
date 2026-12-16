@@ -50,8 +50,9 @@ class EspeakPhonemizer:
 
             # Keep punctuation even though it's not technically a phoneme
             phonemes_str += terminator_str
-            if terminator_str in (",", ":", ";"):
-                # Not a sentence boundary
+            if not end_of_sentence:
+                # Not a sentence boundary: a comma, colon or semicolon, or a dot that
+                # espeak-ng read as the end of an abbreviation ("Mr.", "Dr.")
                 phonemes_str += " "
 
             # Decompose phonemes into UTF-8 codepoints.

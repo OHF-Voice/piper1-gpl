@@ -7,7 +7,7 @@ from typing import Optional
 
 import torch
 
-from .vits.lightning import VitsModel
+from .checkpoint import load_vits_model
 
 _LOGGER = logging.getLogger(__name__)
 OPSET_VERSION = 15
@@ -44,8 +44,7 @@ def main() -> None:
 
     checkpoint_path = Path(args.checkpoint)
 
-    # pylint: disable=no-value-for-parameter
-    model = VitsModel.load_from_checkpoint(checkpoint_path, map_location="cpu")
+    model = load_vits_model(checkpoint_path)
     model_g = model.model_g
 
     # Inference only

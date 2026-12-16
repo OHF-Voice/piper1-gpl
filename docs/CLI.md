@@ -15,13 +15,13 @@ pip install piper-tts
 List voices with:
 
 ``` sh
-python3 -m piper.download_voices
+python3 -m piper_tts.download_voices
 ```
 
 Choose a voice ([samples here][samples]) and download. For example:
 
 ``` sh
-python3 -m piper.download_voices en_US-lessac-medium
+python3 -m piper_tts.download_voices en_US-lessac-medium
 ```
 
 This will download to the current directory. Override with `--data-dir <DIR>`
@@ -31,7 +31,7 @@ This will download to the current directory. Override with `--data-dir <DIR>`
 After downloading the example voice above, run:
 
 ``` sh
-python3 -m piper -m en_US-lessac-medium -f test.wav -- 'This is a test.'
+python3 -m piper_tts -m en_US-lessac-medium -f test.wav -- 'This is a test.'
 ```
 
 This will write `test.wav` with the sentence "This is a test."
@@ -40,7 +40,7 @@ If you have voices in a different directory, use `--data-dir <DIR>`
 If you have [ffplay][] installed, omit `-f` to hear the audio immediately:
 
 ``` sh
-python3 -m piper -m en_US-lessac-medium -- 'This will play on your speakers.'
+python3 -m piper_tts -m en_US-lessac-medium -- 'This will play on your speakers.'
 ```
 
 Running Piper this way is slow since it needs to load the model each time. Run the [web server](API_HTTP.md) unless you need to stream audio (see `--output-raw` from `--help`).
@@ -52,6 +52,22 @@ Some other useful command-line options:
 * `--sentence-silence` - add seconds of silence to all but the last sentence
 * `--volume` - adjust volume multiplier (default: 1.0)
 * `--no-normalize` - disable automatic volume normalization
+* `--extra-models-dir` - directory for extra models that some voices download, like the g2pW model of Chinese voices (default: current directory)
+
+### Writing one WAV file per line
+
+Put one utterance on each line of a UTF-8 text file, then use `--output-dir`
+(`-d`) instead of `-f`:
+
+``` sh
+python3 -m piper_tts -m en_US-lessac-medium --input-file lines.txt --output-dir wavs
+```
+
+Piper creates `wavs` if needed and writes a separate WAV file for each
+non-empty line. The filenames are numeric by default; sort them numerically
+to recover the input order. `--output-dir-naming text` derives filenames
+from the input text instead, so lines that produce the same name overwrite
+one another.
 
 ### Raw Phonemes
 

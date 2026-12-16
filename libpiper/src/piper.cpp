@@ -691,6 +691,10 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
         terminator_str = ": ";
       } else if (terminator == CLAUSE_SEMICOLON) {
         terminator_str = "; ";
+      } else if ((terminator & CLAUSE_TYPE_SENTENCE) != CLAUSE_TYPE_SENTENCE) {
+        // Not a sentence boundary, for example a dot that espeak-ng read as the
+        // end of an abbreviation ("Mr.", "Dr."): keep the words apart
+        terminator_str = " ";
       }
 
       sentence_phonemes[current_idx] += terminator_str;
@@ -835,8 +839,12 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
     sentence_ids.push_back(ID_EOS);
     sentence_codepoints.push_back(PHONEME_SEPARATOR);
 
-    synth->phoneme_id_queue.emplace(
-        std::move(std::make_pair(sentence_codepoints, sentence_ids)));
+    // Each queued sentence owns its own codepoints and ids. Both vectors
+    // must start empty for the next sentence, or later chunks would carry
+    // every earlier sentence's codepoints.
+    synth->phoneme_id_queue.emplace(std::move(sentence_codepoints),
+                                    std::move(sentence_ids));
+    sentence_codepoints.clear();
     sentence_ids.clear();
   }
 
@@ -861,6 +869,19 @@ static auto tensor_as_floats(const Ort::Value &tensor) -> std::vector<float> {
     std::copy(data, data + count, values.begin());
   }
   return values;
+}
+
+// Session::GetOutputNames() needs onnxruntime 1.22 or later. Reading the names
+// one at a time also works with older releases, such as Debian 13's 1.21.
+static auto output_names_of(Ort::Session &session) -> std::vector<std::string> {
+  Ort::AllocatorWithDefaultOptions allocator;
+  const std::size_t count = session.GetOutputCount();
+  std::vector<std::string> names;
+  names.reserve(count);
+  for (std::size_t i = 0; i < count; i++) {
+    names.emplace_back(session.GetOutputNameAllocated(i, allocator).get());
+  }
+  return names;
 }
 
 // Run the encoder on the next queued sentence and keep its latent frames.
@@ -912,7 +933,7 @@ stream_encode_next_sentence(struct piper_synthesizer *synth,
 
   // "z" first, then optional alignments (see split_voice_for_streaming.py)
   std::vector<std::string> output_names_strs =
-      synth->encoder_session->GetOutputNames();
+      output_names_of(*synth->encoder_session);
   std::vector<const char *> output_names;
   output_names.reserve(output_names_strs.size());
   for (const auto &name : output_names_strs) {
@@ -1055,7 +1076,7 @@ static auto synthesize_next_streaming(struct piper_synthesizer *synth,
 
   std::array<const char *, 2> input_names = {"z", "sid"};
   std::vector<std::string> output_names_strs =
-      synth->decoder_session->GetOutputNames();
+      output_names_of(*synth->decoder_session);
   std::array<const char *, 1> output_names = {output_names_strs[0].c_str()};
 
   const auto decode_start = std::chrono::steady_clock::now();
@@ -1173,7 +1194,7 @@ auto piper_synthesize_next(struct piper_synthesizer *synth,
   std::array<const char *, 4> input_names = {"input", "input_lengths", "scales",
                                              "sid"};
 
-  std::vector<std::string> output_names_strs = synth->session->GetOutputNames();
+  std::vector<std::string> output_names_strs = output_names_of(*synth->session);
   std::vector<const char *> output_names;
   output_names.reserve(output_names_strs.size());
   for (const auto &name : output_names_strs) {

@@ -8,20 +8,33 @@ import tempfile
 import time
 import wave
 from collections.abc import Iterable
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from pathvalidate import sanitize_filename
 
-from . import PiperVoice, SynthesisConfig
+from . import AudioChunk, PiperVoice, SynthesisConfig
 from .audio_playback import AudioPlayer
+from .voice import _with_sentence_silence
 
 _FILE = Path(__file__)
 _LOGGER = logging.getLogger(_FILE.stem)
 
 
+def _get_version() -> str:
+    """Get the version of the installed piper-tts package."""
+    try:
+        return version("piper-tts")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def main() -> None:
     """Run piper text-to-speech engine."""
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "-V", "--version", action="version", version=f"piper {_get_version()}"
+    )
     parser.add_argument("-m", "--model", required=True, help="Path to Onnx model file")
     parser.add_argument("-c", "--config", help="Path to model config file")
     parser.add_argument(
@@ -35,13 +48,17 @@ def main() -> None:
         "-f",
         "--output-file",
         "--output_file",
-        help="Path to output WAV file (default: stdout)",
+        help=(
+            "Path to output WAV file, or - to write WAV to stdout. "
+            "With no output option, play audio with ffplay if available "
+            "or write output.wav."
+        ),
     )
     parser.add_argument(
         "-d",
         "--output-dir",
         "--output_dir",
-        help="Path to output directory (default: cwd)",
+        help="Write one WAV file per input line to this directory",
     )
     parser.add_argument(
         "--output-dir-naming",
@@ -92,8 +109,18 @@ def main() -> None:
         "--data-dir",
         "--data_dir",
         action="append",
-        default=[str(Path.cwd())],
-        help="Data directory to check for voice models (default: current directory)",
+        help=(
+            "Data directory to check for voice models; may be repeated "
+            "(default: current directory)"
+        ),
+    )
+    parser.add_argument(
+        "--extra-models-dir",
+        "--extra_models_dir",
+        help=(
+            "Directory for extra models that voices download, like the Chinese "
+            "g2pW model (default: current directory)"
+        ),
     )
     #
     parser.add_argument(
@@ -101,6 +128,12 @@ def main() -> None:
     )
     args, unknown_args = parser.parse_known_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)
+
+    if not args.data_dir:
+        # Not a default of the argument: "append" would add to it, so the
+        # current directory would always come first.
+        args.data_dir = [str(Path.cwd())]
+
     _LOGGER.debug(args)
 
     if args.input_file:
@@ -129,24 +162,29 @@ def main() -> None:
                     yield line
 
     model_path = Path(args.model)
-    if not model_path.exists():
+    if not model_path.is_file():
         # Look in data directories
         voice_name = args.model
         for data_dir in args.data_dir:
             maybe_model_path = Path(data_dir) / f"{voice_name}.onnx"
             _LOGGER.debug("Checking '%s'", maybe_model_path)
-            if maybe_model_path.exists():
+            if maybe_model_path.is_file():
                 model_path = maybe_model_path
                 break
 
-    if not model_path.exists():
+    if not model_path.is_file():
         raise ValueError(
-            f"Unable to find voice: {model_path} (use piper.download_voices)"
+            f"Unable to find voice: {model_path} (use piper_tts.download_voices)"
         )
 
     # Load voice
     _LOGGER.debug("Loading voice: '%s'", model_path)
-    voice = PiperVoice.load(model_path, config_path=args.config, use_cuda=args.cuda)
+    voice = PiperVoice.load(
+        model_path,
+        config_path=args.config,
+        use_cuda=args.cuda,
+        download_dir=args.extra_models_dir,
+    )
     syn_config = SynthesisConfig(
         speaker_id=args.speaker,
         length_scale=args.length_scale,
@@ -154,72 +192,62 @@ def main() -> None:
         noise_w_scale=args.noise_w_scale,
         normalize_audio=(not args.no_normalize),
         volume=args.volume,
+        sentence_silence=args.sentence_silence,
     )
 
     wav_file: wave.Wave_write
 
-    # 16-bit samples for silence.
-    # Compute whole samples first, then multiply by 2 bytes/sample so the byte
-    # count is always even. Otherwise an odd byte count would write a half frame
-    # of 16-bit PCM and misalign every subsequent sample (see issue #253).
-    silence_int16_bytes = bytes(
-        int(voice.config.sample_rate * args.sentence_silence) * 2
-    )
+    def audio_chunks() -> Iterable[AudioChunk]:
+        # Sentences of every line, so that silence also goes between lines
+        sentence_chunks = (
+            audio_chunk
+            for line in lines()
+            for audio_chunk in voice.synthesize(line, syn_config)
+        )
+        return _with_sentence_silence(sentence_chunks, syn_config)
 
-    def set_wav_format() -> None:
+    def lines_to_wav() -> None:
         # Set up front so that input without speech still gives a valid WAV file
         wav_file.setframerate(voice.config.sample_rate)
         wav_file.setsampwidth(2)
         wav_file.setnchannels(1)
-
-    def lines_to_wav() -> None:
-        set_wav_format()
-        for line in lines():
-            for i, audio_chunk in enumerate(voice.synthesize(line, syn_config)):
-                if i > 0:
-                    wav_file.writeframes(silence_int16_bytes)
-
-                wav_file.writeframes(audio_chunk.audio_int16_bytes)
+        for audio_chunk in audio_chunks():
+            wav_file.writeframes(audio_chunk.audio_int16_bytes)
 
     if args.output_raw:
         # Write raw audio to stdout as its produced
-        for line in lines():
-            audio_stream = voice.synthesize(line, syn_config)
-            for i, audio_chunk in enumerate(audio_stream):
-                if i > 0:
-                    sys.stdout.buffer.write(silence_int16_bytes)
-
-                sys.stdout.buffer.write(audio_chunk.audio_int16_bytes)
-                sys.stdout.buffer.flush()
+        for audio_chunk in audio_chunks():
+            sys.stdout.buffer.write(audio_chunk.audio_int16_bytes)
+            sys.stdout.buffer.flush()
     elif args.output_dir:
         # Write multiple WAV files to a directory, one per line
         output_dir = Path(args.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
+        last_timestamp = 0
 
         for line in lines():
             if args.output_dir_naming == "text":
                 # WAV file is named after input text (may overwrite).
-                text = sanitize_filename(line.strip())
+                # Leave room for .wav in the 255 byte limit of file names.
+                text = sanitize_filename(line.strip(), max_len=255 - len(".wav"))
                 wav_path = output_dir / f"{text}.wav"
             else:
-                # WAV file is named with a unique timestamp
-                wav_path = output_dir / f"{time.monotonic_ns()}.wav"
+                # WAV file is named with a unique timestamp. The clock can
+                # return the same value for two lines (on Windows it ticks
+                # every ~16 ms), so never reuse or go below the last one.
+                last_timestamp = max(time.monotonic_ns(), last_timestamp + 1)
+                wav_path = output_dir / f"{last_timestamp}.wav"
 
             wav_file = wave.open(str(wav_path), "wb")
             with wav_file:
-                set_wav_format()
-                for i, audio_chunk in enumerate(voice.synthesize(line, syn_config)):
-                    if i > 0:
-                        wav_file.writeframes(silence_int16_bytes)
-
-                    wav_file.writeframes(audio_chunk.audio_int16_bytes)
+                voice.synthesize_wav(line, wav_file, syn_config)
 
             _LOGGER.info("Wrote %s", wav_path)
     else:
         if args.output_file == "-":
             # Write WAV file to stdout
             with tempfile.NamedTemporaryFile("wb+", suffix=".wav") as temp_wav_file:
-                wav_file = wave.open(temp_wav_file.name, "wb")
+                wav_file = wave.open(temp_wav_file, "wb")
                 with wav_file:
                     lines_to_wav()
 
@@ -228,12 +256,8 @@ def main() -> None:
         elif (not args.output_file) and AudioPlayer.is_available():
             # Play audio using ffplay
             with AudioPlayer(voice.config.sample_rate) as player:
-                for line in lines():
-                    for i, audio_chunk in enumerate(voice.synthesize(line, syn_config)):
-                        if i > 0:
-                            player.play(silence_int16_bytes)
-
-                        player.play(audio_chunk.audio_int16_bytes)
+                for audio_chunk in audio_chunks():
+                    player.play(audio_chunk.audio_int16_bytes)
         else:
             # Write to WAV file
             if not args.output_file:

@@ -1,21 +1,23 @@
 """Phonemization and synthesis for Piper."""
 
+import contextlib
 import itertools
 import json
 import logging
 import re
+import sys
 import unicodedata
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Tuple, Union
+from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import onnxruntime
 
 from .config import PhonemeType, PiperConfig, SynthesisConfig
 from .const import BOS, EOS, PAD
-from .phoneme_ids import phonemes_to_ids
+from .phoneme_ids import DEFAULT_PHONEME_ID_MAP, phonemes_to_ids
 from .phonemize_espeak import (
     ESPEAK_DATA_DIR,
     ESPEAK_LOCK,
@@ -33,6 +35,49 @@ _MAX_WAV_VALUE = 32767.0
 _PHONEME_BLOCK_PATTERN = re.compile(r"(\[\[.*?\]\])")
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _preload_cuda_libraries() -> None:
+    """Load CUDA and cuDNN from the nvidia-* pip packages, when installed.
+
+    The CUDA provider doesn't look for them in site-packages by itself.
+    onnxruntime reports problems here with print(), so that goes to stderr,
+    where it can't mix with audio written to stdout.
+    """
+    preload_dlls = getattr(onnxruntime, "preload_dlls", None)
+    if preload_dlls is None:
+        # onnxruntime < 1.21
+        return
+
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            preload_dlls()
+    except Exception:  # pylint: disable=broad-exception-caught
+        _LOGGER.debug("Failed to preload CUDA libraries", exc_info=True)
+
+
+def _cuda_run_options(
+    session: onnxruntime.InferenceSession,
+) -> Optional[onnxruntime.RunOptions]:
+    """Run options that give the CUDA arena's free memory back after each run.
+
+    The arena grows to fit the longest utterance and otherwise keeps that
+    memory for the life of the session.
+    """
+    try:
+        if "CUDAExecutionProvider" not in session.get_providers():
+            return None
+
+        cuda_options = session.get_provider_options().get("CUDAExecutionProvider", {})
+        device_id = cuda_options.get("device_id", "0")
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+
+    run_options = onnxruntime.RunOptions()
+    run_options.add_run_config_entry(
+        "memory.enable_memory_arena_shrinkage", f"gpu:{device_id}"
+    )
+    return run_options
 
 
 @dataclass
@@ -103,6 +148,40 @@ class AudioChunk:
         return self.audio_int16_array.tobytes()
 
 
+def _with_sentence_silence(
+    audio_chunks: Iterable[AudioChunk], syn_config: SynthesisConfig
+) -> Iterable[AudioChunk]:
+    """Put syn_config.sentence_silence seconds of silence between audio chunks.
+
+    The silence is a chunk of its own. When the chunk after it has alignments,
+    the silence is aligned to a "_" phoneme so that alignments still add up to
+    the audio.
+    """
+    for i, audio_chunk in enumerate(audio_chunks):
+        if (i > 0) and (syn_config.sentence_silence > 0):
+            # Whole samples, so that 16-bit audio never gets a half sample (#253)
+            num_samples = int(audio_chunk.sample_rate * syn_config.sentence_silence)
+            yield AudioChunk(
+                sample_rate=audio_chunk.sample_rate,
+                sample_width=audio_chunk.sample_width,
+                sample_channels=audio_chunk.sample_channels,
+                audio_float_array=np.zeros(num_samples, dtype=np.float32),
+                phonemes=[],
+                phoneme_ids=[],
+                phoneme_alignments=(
+                    [
+                        PhonemeAlignment(
+                            phoneme=PAD, phoneme_ids=[], num_samples=num_samples
+                        )
+                    ]
+                    if audio_chunk.phoneme_alignments is not None
+                    else None
+                ),
+            )
+
+        yield audio_chunk
+
+
 @dataclass
 class PiperVoice:
     """A voice for Piper."""
@@ -124,6 +203,9 @@ class PiperVoice:
     tashkeel_diacritizier: Optional[TashkeelDiacritizer] = None
     taskeen_threshold: Optional[float] = 0.8
 
+    def __post_init__(self) -> None:
+        self._run_options = _cuda_run_options(self.session)
+
     @staticmethod
     def load(
         model_path: Union[str, Path],
@@ -143,7 +225,7 @@ class PiperVoice:
         :param download_dir: Path to download resources (defaults to current directory).
         :param include_alignments: If True, patch the model in memory (requires the
             onnx package) so phoneme/audio alignments are available even if the model
-            file has not been patched with piper.patch_voice_with_alignment.
+            file has not been patched with piper_tts.patch_voice_with_alignment.
         :return: Voice object.
         """
         if config_path is None:
@@ -155,6 +237,7 @@ class PiperVoice:
 
         providers: list[Union[str, tuple[str, dict[str, Any]]]]
         if use_cuda:
+            _preload_cuda_libraries()
             providers = [
                 (
                     "CUDAExecutionProvider",
@@ -272,6 +355,17 @@ class PiperVoice:
 
             return phonemizer.phonemize(text)
 
+        if self.config.phoneme_type == PhonemeType.RULES:
+            from .phonemize_rules import RulesPhonemizer
+
+            # Grapheme rule table; espeak.voice names the language (xh, st, tn)
+            phonemizer = getattr(self, "_rules_phonemizer", None)
+            if phonemizer is None:
+                phonemizer = RulesPhonemizer(self.config.espeak_voice)
+                setattr(self, "_rules_phonemizer", phonemizer)
+
+            return phonemizer.phonemize(text)
+
         if self.config.phoneme_type != PhonemeType.ESPEAK:
             raise ValueError(f"Unexpected phoneme type: {self.config.phoneme_type}")
 
@@ -287,7 +381,12 @@ class PiperVoice:
                     # Start new sentence
                     phonemes.append([])
 
-                if (i > 0) and (text_parts[i - 1].endswith(" ")):
+                # A preceding raw block may have added this separator already.
+                if (
+                    (i > 0)
+                    and text_parts[i - 1].endswith(" ")
+                    and phonemes[-1][-1:] != [" "]
+                ):
                     phonemes[-1].append(" ")
 
                 phonemes[-1].extend(
@@ -407,15 +506,35 @@ class PiperVoice:
                 # Create phoneme/audio alignments by determining the phoneme ids
                 # produced by each phoneme (including the next PAD), and then
                 # summing the audio sample counts for those phoneme ids.
-                pad_ids = self.config.phoneme_id_map.get(PAD, [])
+                group_end_phonemes: Optional[set[str]] = None
+                if self.config.phoneme_type == PhonemeType.PINYIN:
+                    from .phonemize_chinese import GROUP_END_PHONEMES, PHONEME_TO_ID
+
+                    group_end_phonemes = GROUP_END_PHONEMES
+                    phoneme_id_map: Mapping[str, Sequence[int]] = (
+                        self.config.phoneme_id_map or PHONEME_TO_ID
+                    )
+                else:
+                    phoneme_id_map = (
+                        self.config.phoneme_id_map or DEFAULT_PHONEME_ID_MAP
+                    )
+
+                pad_ids = phoneme_id_map.get(PAD, [])
                 phoneme_id_idx = 0
                 phoneme_alignments = []
                 alignment_failed = False
                 for phoneme in itertools.chain([BOS], phonemes, [EOS]):
-                    expected_ids = self.config.phoneme_id_map.get(phoneme, [])
+                    expected_ids = phoneme_id_map.get(phoneme, [])
 
                     ids_to_check: Sequence[int]
-                    if phoneme != EOS:
+                    if phoneme not in phoneme_id_map:
+                        # phonemes_to_ids skips it (and its PAD) with a warning
+                        ids_to_check = []
+                    elif (
+                        phoneme in group_end_phonemes
+                        if group_end_phonemes is not None
+                        else phoneme != EOS
+                    ):
                         ids_to_check = list(itertools.chain(expected_ids, pad_ids))
                     else:
                         ids_to_check = expected_ids
@@ -475,12 +594,15 @@ class PiperVoice:
 
         :param text: Text to synthesize.
         :param wav_file: WAV file writer.
-        :param syn_config: Synthesis configuration.
+        :param syn_config: Synthesis configuration (sentence_silence puts silence between sentences).
         :param set_wav_format: True if the WAV format should be set automatically.
         :param include_alignments: If True and the model supports it, return phoneme/audio alignments.
 
         :return: Phoneme/audio alignments if include_alignments is True, otherwise None.
         """
+        if syn_config is None:
+            syn_config = _DEFAULT_SYNTHESIS_CONFIG
+
         if set_wav_format:
             # Set the format before synthesizing so that text without any
             # speech still produces a valid (empty) WAV file.
@@ -489,8 +611,11 @@ class PiperVoice:
             wav_file.setnchannels(1)
 
         alignments: list[PhonemeAlignment] = []
-        for audio_chunk in self.synthesize(
-            text, syn_config=syn_config, include_alignments=include_alignments
+        for audio_chunk in _with_sentence_silence(
+            self.synthesize(
+                text, syn_config=syn_config, include_alignments=include_alignments
+            ),
+            syn_config,
         ):
             wav_file.writeframes(audio_chunk.audio_int16_bytes)
 
@@ -562,10 +687,10 @@ class PiperVoice:
             args["sid"] = sid
 
         # Synthesize through onnx
-        result = self.session.run(
-            None,
-            args,
-        )
+        if self._run_options is None:
+            result = self.session.run(None, args)
+        else:
+            result = self.session.run(None, args, self._run_options)
         audio = result[0].squeeze()
         if not include_alignments:
             return audio

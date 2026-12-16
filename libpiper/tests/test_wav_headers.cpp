@@ -41,3 +41,20 @@ TEST(WavHeadersTest, WriteWavStreamHeader) {
   EXPECT_EQ(std::vector<char>(headerStr.begin(), headerStr.end()),
             expectedHeader);
 }
+
+TEST(WavHeadersTest, WriteWavStreamHeaderWithDataSize) {
+  std::stringstream stringStream;
+  writeWavStreamHeader(stringStream, 22050, 400);
+
+  std::string headerStr = stringStream.str();
+  ASSERT_EQ(headerStr.length(), 44);
+
+  std::vector<char> riffSize;
+  pushLittleEndian<uint32_t>(riffSize, 400 + 36);
+  std::vector<char> dataSize;
+  pushLittleEndian<uint32_t>(dataSize, 400);
+  EXPECT_EQ(std::vector<char>(headerStr.begin() + 4, headerStr.begin() + 8),
+            riffSize);
+  EXPECT_EQ(std::vector<char>(headerStr.begin() + 40, headerStr.end()),
+            dataSize);
+}
