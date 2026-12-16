@@ -54,6 +54,62 @@ foreach(header unistd endian getopt)
         file(WRITE "${path}" "${content}")
     endif()
 endforeach()
+
+# espeak-ng's Kyrgyz phoneme table gives five consonants an `ipa` line that
+# repeats the ASCII mnemonic (tS dZ S N X), so they come out as literal letters
+# instead of IPA. Uzbek imports ky/tS for "ch", so uz emitted `tS`; Piper's
+# phoneme map has no `S`, so "ch" reached training as a bare `t`. Without those
+# lines espeak-ng derives tʃ dʒ ʃ ŋ χ from the mnemonic, as it does for every
+# other language. Upstream fix: espeak-ng/espeak-ng#2727. Drop this once the
+# pinned commit includes it.
+set(path "${ESPEAKNG_SOURCE_DIR}/phsource/ph_kyrgyz")
+file(READ "${path}" content)
+foreach(mnemonic tS dZ S N X)
+    string(REPLACE "\n  ipa ${mnemonic}\n" "\n" content "${content}")
+endforeach()
+file(WRITE "${path}" "${content}")
+
+# On Windows, espeak-ng lists voice files with FindFirstFileA, which reads a
+# path in the ANSI code page, but opens them with fopen and stat, which read it
+# in the code page of the C locale (UTF-8 once espeak_ng_Initialize has set it).
+# No non-ASCII path is right for both, so voices under a directory such as
+# C:\Users\José were not found. List them with FindFirstFileW instead,
+# converting in the C runtime's code page, so every file function reads a path
+# the same way. Not upstream yet.
+set(path "${ESPEAKNG_SOURCE_DIR}/src/libespeak-ng/voices.c")
+file(READ "${path}" content)
+string(FIND "${content}" "piper_crt_code_page" patched)
+if(patched EQUAL -1)
+    # Arguments, not a list: the C code has semicolons
+    function(replace_in_content match replacement)
+        string(FIND "${content}" "${match}" match_pos)
+        if(match_pos EQUAL -1)
+            message(FATAL_ERROR "${path}: '${match}' not found")
+        endif()
+        string(REPLACE "${match}" "${replacement}" content "${content}")
+        set(content "${content}" PARENT_SCOPE)
+    endfunction()
+
+    replace_in_content(
+        "static void GetVoices(const char *path, int len_path_voices, int is_language_file)"
+        "#if PLATFORM_WINDOWS\n#include <locale.h>\n\n// Code page of the file names that fopen and stat read (Piper patch)\nstatic UINT piper_crt_code_page(void)\n{\n\tif (___lc_codepage_func() == CP_UTF8)\n\t\treturn CP_UTF8;\n\treturn AreFileApisANSI() ? CP_ACP : CP_OEMCP;\n}\n#endif\n\nstatic void GetVoices(const char *path, int len_path_voices, int is_language_file)")
+    replace_in_content(
+        "WIN32_FIND_DATAA FindFileData;"
+        "WIN32_FIND_DATAW FindFileData;\n\twchar_t wide_fname[sizeof(path_home)+100];\n\tchar found_name[MAX_PATH*4];\n\tUINT fname_code_page = piper_crt_code_page();")
+    replace_in_content(
+        "hFind = FindFirstFileA(fname, &FindFileData);"
+        "if (MultiByteToWideChar(fname_code_page, 0, fname, -1, wide_fname, sizeof(wide_fname)/sizeof(wide_fname[0])) != 0)\n\t\thFind = FindFirstFileW(wide_fname, &FindFileData);")
+    replace_in_content(
+        "sprintf(fname, \"%s%c%s\", path, PATHSEP, FindFileData.cFileName);"
+        "if (WideCharToMultiByte(fname_code_page, 0, FindFileData.cFileName, -1, found_name, sizeof(found_name), NULL, NULL) == 0)\n\t\t\t\tcontinue;\n\t\t\tsprintf(fname, \"%s%c%s\", path, PATHSEP, found_name);")
+    replace_in_content(
+        "FindNextFileA(hFind, &FindFileData)"
+        "FindNextFileW(hFind, &FindFileData)")
+    replace_in_content(
+        "#undef UNICODE // we need FindFirstFileA() which takes an 8-bit c-string"
+        "// Piper patch: list with the wide functions, see piper_crt_code_page()")
+    file(WRITE "${path}" "${content}")
+endif()
 ]=])
 
 ExternalProject_Add(espeak_ng_external
@@ -92,7 +148,7 @@ include_directories(
 
 # espeak bridge
 add_library(espeakbridge MODULE
-    src/piper/espeakbridge.c
+    src/piper_tts/espeakbridge.c
 )
 
 add_dependencies(espeakbridge espeak_ng_external)
@@ -127,7 +183,7 @@ install(TARGETS espeakbridge
 
 # Copy espeak-ng-data
 set(DATA_SRC ${CMAKE_BINARY_DIR}/espeak_ng-install/share/espeak-ng-data)
-set(DATA_DST ${CMAKE_CURRENT_SOURCE_DIR}/src/piper/espeak-ng-data)
+set(DATA_DST ${CMAKE_CURRENT_SOURCE_DIR}/src/piper_tts/espeak-ng-data)
 
 add_custom_target(copy_espeak_ng_data ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DATA_SRC} ${DATA_DST}

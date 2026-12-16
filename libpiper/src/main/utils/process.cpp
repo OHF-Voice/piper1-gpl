@@ -60,7 +60,11 @@ void processInputStream(piper::RunConfig &runConfig, piper_synthesizer *piper,
       {
         // Output audio to automatically-named WAV file in a directory
         std::ofstream audioFile(outputPath.string(), std::ios::binary);
-        textToWavFile(piper, &local_options, line.c_str(), audioFile);
+        textToWavFile(piper, &local_options, line.c_str(), audioFile, true);
+        audioFile.close();
+        if (!audioFile) {
+          throw std::runtime_error("Could not close Piper audio file");
+        }
       } // audioFile is closed
       std::cout << outputPath.string() << '\n';
     } else if (outputType == piper::OUTPUT_FILE) {
@@ -83,7 +87,11 @@ void processInputStream(piper::RunConfig &runConfig, piper_synthesizer *piper,
       {
         // Output audio to WAV file
         std::ofstream audioFile(outputPath.string(), std::ios::binary);
-        textToWavFile(piper, &local_options, line.c_str(), audioFile);
+        textToWavFile(piper, &local_options, line.c_str(), audioFile, true);
+        audioFile.close();
+        if (!audioFile) {
+          throw std::runtime_error("Could not close Piper audio file");
+        }
       } // audioFile is closed
       std::cout << outputPath.string() << '\n';
     } else if (outputType == piper::OUTPUT_STDOUT) {

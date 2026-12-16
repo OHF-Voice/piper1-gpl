@@ -3,13 +3,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from piper.phonemize_espeak import ESPEAK_DATA_DIR, EspeakPhonemizer
+from piper_tts.phonemize_espeak import ESPEAK_DATA_DIR, EspeakPhonemizer
 
 from . import EN_US_VOWEL_CLUSTERS
 
 _INITIALIZE_SCRIPT = """
 import sys
-from piper.phonemize_espeak import EspeakPhonemizer
+from piper_tts.phonemize_espeak import EspeakPhonemizer
 EspeakPhonemizer(sys.argv[1])
 """
 
@@ -126,3 +126,64 @@ def test_long_espeak_data_dir(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert str(data_dir) in result.stderr
+
+
+def test_kyrgyz_ipa_placeholders_patched() -> None:
+    """ph_kyrgyz writes tS dZ S N X as ASCII; CMakeLists.txt patches them out.
+
+    Uzbek imports ky/tS for "ch", so without the patch "choy" phonemizes to
+    t S ˈ ɑ j and the `S` (not in the phoneme id map) is dropped in training.
+    """
+    phonemizer = EspeakPhonemizer()
+    assert phonemizer.phonemize("uz", "choy") == [["t", "ʃ", "ˈ", "ɑ", "j"]]
+
+    (kyrgyz,) = phonemizer.phonemize("ky", "чай жол шаар аң хат")
+    assert not {"S", "Z", "N", "X"} & set(kyrgyz)
+    assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
+
+
+def test_get_phonemes_does_not_leak_clauses() -> None:
+    """Each clause tuple is referenced only by the returned list.
+
+    espeakbridge used to keep an extra reference to every clause it returned,
+    so long-running servers grew without bound (issue #421). The baseline is a
+    tuple built in Python and held the same way, so the check does not depend
+    on how a given CPython version counts references.
+    """
+    from piper_tts import espeakbridge
+
+    EspeakPhonemizer()  # initializes espeak-ng
+    espeakbridge.set_voice("en-us")
+
+    clauses = espeakbridge.get_phonemes("Hello, world. Is this a test? Yes!")
+    assert len(clauses) > 1
+
+    for clause in clauses:
+        baseline_list = [(clause[0], clause[1], clause[2])]
+        baseline = baseline_list[0]
+        assert sys.getrefcount(clause) == sys.getrefcount(baseline)
+
+
+def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
+    """espeak-ng ends a clause at the dot of an abbreviation ("Mr.") but does not
+    mark it as a sentence end; its words must not run into the next clause's."""
+    from piper_tts import espeakbridge
+
+    monkeypatch.setattr(
+        espeakbridge,
+        "get_phonemes",
+        lambda text: [("mˈɪstə", "", False), ("smˈɪθ kˈeɪm", ".", True)],
+    )
+    assert EspeakPhonemizer().phonemize("en-us", "Mr. Smith came.") == [
+        list("mˈɪstə smˈɪθ kˈeɪm."),
+    ]
+
+
+def test_words_stay_apart_after_an_ellipsis() -> None:
+    """espeak-ng ends a clause at "…" with no terminator and no sentence end.
+
+    The phonemizer used to join that clause straight to the next one, so
+    "still… Anna" became one word, stˈɪlˈænə (#291).
+    """
+    sentences = EspeakPhonemizer().phonemize("en-us", "I was still… Anna came.")
+    assert "stˈɪl ˈænə" in "".join(sentences[0])

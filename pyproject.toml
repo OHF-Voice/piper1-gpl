@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build", "setuptools", "wheel", "cmake", "ninja"]
+requires = ["scikit-build<1", "setuptools", "wheel", "cmake", "ninja"]
 build-backend = "setuptools.build_meta"
 
 [tool.black]

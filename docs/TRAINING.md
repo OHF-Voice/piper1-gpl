@@ -1,6 +1,6 @@
 # 🏋️ Training
 
-Code for training new voices is included in `src/piper/train` and can be run with `python3 -m piper.train fit`.
+Code for training new voices is included in `src/piper_tts/train` and can be run with `python3 -m piper_tts.train fit`.
 This uses [PyTorch Lightning][lighting] and the `LightningCLI`.
 
 You will need the following system packages installed (`apt-get`):
@@ -46,7 +46,7 @@ The other column(s) will depend on the [training settings](#settings). By defaul
 Run the training script:
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   --data.voice_name "<name of voice>" \
   --data.csv_path /path/to/metadata.csv \
   --data.audio_dir /path/to/audio/ \
@@ -55,7 +55,7 @@ python3 -m piper.train fit \
   --data.cache_dir /path/to/cache/dir/ \
   --data.config_path /path/to/write/config.json \
   --data.batch_size 32 \
-  --ckpt_path /path/to/finetune.ckpt  # optional but highly recommended
+  --model.warmstart_ckpt /path/to/base.ckpt  # optional but highly recommended
 ```
 
 where:
@@ -68,11 +68,13 @@ where:
 * `data.cache_dir` is a directory where training artifacts are cached (phonemes, trimmed audio, etc.)
 * `data.config_path` is the path to write the voice's JSON config file
 * `data.batch_size` is the training batch size
-* `ckpt_path` is the path to an existing [Piper checkpoint][piper-checkpoints]
+* `model.warmstart_ckpt` is the path to an existing [Piper checkpoint][piper-checkpoints] to fine-tune
 
-Using `--ckpt_path` is recommended since it will speed up training a lot, even if the checkpoint is from a different language. Only `medium` quality checkpoints are supported without [tweaking other settings][audio-config]. See [How Long To Train](#how-long-to-train) for choosing `--trainer.max_epochs`, and how it interacts with `--ckpt_path`.
+Using `--model.warmstart_ckpt` is recommended since it will speed up training a lot, even if the checkpoint is from a different language. It copies the checkpoint's weights and starts a fresh optimizer and learning rate schedule at epoch 0. Only `medium` quality checkpoints are supported without [tweaking other settings][audio-config]. See [How Long To Train](#how-long-to-train) for choosing `--trainer.max_epochs`.
 
-Run `python3 -m piper.train fit --help` for many more options.
+To resume one of your own runs, pass its checkpoint as `--ckpt_path` instead. This restores the epoch counter, optimizer and learning rate schedule, and the checkpoint's model hyperparameters override any `--model.*` flags.
+
+Run `python3 -m piper_tts.train fit --help` for many more options.
 
 ## Settings
 
@@ -105,6 +107,25 @@ utt2.wav|speaker_2|Text for utterance 2 with second speaker.
 ```
 
 where `speaker_1` and `speaker_2` are the **names** of the speakers. When training begins, Piper will count up the number of unique speaker names and create a mapping between speaker names and ids. This mapping will be saved in the `config.json` file for the voice (`--data.config_path`).
+
+### Languages Without an espeak-ng Voice
+
+Some languages have no usable espeak-ng voice but a regular enough spelling for a grapheme table. Train them with `--data.phoneme_type rules` and set `--data.espeak_voice` to the language code, which names the table:
+
+| Code | Language  | Notes                                                                      |
+| ---- | --------- | -------------------------------------------------------------------------- |
+| `xh` | isiXhosa  | clicks ǀ ǁ ǃ in all series; no espeak-ng voice                             |
+| `st` | Sesotho   | South African orthography (`kg`, `tj`, `y`, `w`); no espeak-ng voice       |
+| `tn` | Setswana  | `š`, `tš` and optional `ê`/`ô`; espeak-ng's `tn` voice is broken (`tlh` → `K`) |
+
+``` sh
+python3 -m piper_tts.train fit \
+  --data.phoneme_type rules \
+  --data.espeak_voice xh \
+  ...
+```
+
+The tables live in `src/piper_tts/rules/` (see `piper_tts/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
 
 ### Custom Phonemes
 
@@ -154,7 +175,7 @@ from `--trainer.max_epochs` so that the learning rate ends the run at
 `--model.lr_final_ratio` (default `0.05`) of where it started:
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   ... \
   --trainer.max_epochs 100   # lr_decay becomes 0.05 ** (1/100) = 0.9705
 ```
@@ -332,7 +353,7 @@ near that tail. On a corpus with p50 7 s and a tail to 20 s this measures at
 ~61% of each batch being padding.
 
 ``` sh
-python3 -m piper.train fit \
+python3 -m piper_tts.train fit \
   ... \
   --data.length_bucketing true
 ```
@@ -391,7 +412,7 @@ other inference settings) with the same predictor:
 import librosa
 import torch
 
-from piper.train.vits.mos import MosPredictor
+from piper_tts.train.vits.mos import MosPredictor
 
 predictor = MosPredictor()
 audio, sample_rate = librosa.load("sample.wav", sr=None, mono=True)
@@ -403,7 +424,7 @@ print(predictor.score(torch.from_numpy(audio), sample_rate))
 When your model is finished training, export it to onnx with:
 
 ``` sh
-python3 -m piper.train.export_onnx \
+python3 -m piper_tts.train.export_onnx \
   --checkpoint /path/to/checkpoint.ckpt \
   --output-file /path/to/model.onnx
 ```
@@ -420,7 +441,7 @@ The config written during training includes `phoneme_counts`: how many times eac
 To add counts to the config of a voice trained before they were written automatically, point the script at the voice's training CSV and cache directory:
 
 ``` sh
-python3 -m piper.train.phoneme_counts \
+python3 -m piper_tts.train.phoneme_counts \
   --config /path/to/en_US-lessac-medium.onnx.json \
   --csv /path/to/dataset/metadata.csv \
   --cache-dir /path/to/cache

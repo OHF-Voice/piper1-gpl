@@ -1,4 +1,4 @@
-"""Tests for the phonemizer dispatch in ``piper.train.infer_torch``.
+"""Tests for the phonemizer dispatch in ``piper_tts.train.infer_torch``.
 
 The regression these guard against: the dispatch over ``config.phoneme_type``
 ended in ``else: EspeakPhonemizer``, so a phoneme type without its own branch
@@ -13,19 +13,20 @@ from pathlib import Path
 
 import pytest
 
-from piper.config import PhonemeType
+from piper_tts.config import PhonemeType
 
-infer_torch = pytest.importorskip("piper.train.infer_torch")
+infer_torch = pytest.importorskip("piper_tts.train.infer_torch")
 
 _TEST_DIR = Path(__file__).parent
 
 # Module and class of the phonemizer each non-espeak phoneme type must use
 _PHONEMIZERS = {
-    PhonemeType.PINYIN: ("piper.phonemize_chinese", "ChinesePhonemizer"),
-    PhonemeType.HEBREW: ("piper.phonemize_hebrew", "HebrewPhonemizer"),
-    PhonemeType.JAPANESE: ("piper.phonemize_japanese", "JapanesePhonemizer"),
-    PhonemeType.THAI: ("piper.phonemize_thai", "ThaiPhonemizer"),
-    PhonemeType.LITHUANIAN: ("piper.phonemize_lithuanian", "LithuanianPhonemizer"),
+    PhonemeType.PINYIN: ("piper_tts.phonemize_chinese", "ChinesePhonemizer"),
+    PhonemeType.HEBREW: ("piper_tts.phonemize_hebrew", "HebrewPhonemizer"),
+    PhonemeType.JAPANESE: ("piper_tts.phonemize_japanese", "JapanesePhonemizer"),
+    PhonemeType.THAI: ("piper_tts.phonemize_thai", "ThaiPhonemizer"),
+    PhonemeType.LITHUANIAN: ("piper_tts.phonemize_lithuanian", "LithuanianPhonemizer"),
+    PhonemeType.RULES: ("piper_tts.phonemize_rules", "RulesPhonemizer"),
 }
 
 
@@ -65,11 +66,7 @@ def _run_infer(monkeypatch, tmp_path, phoneme_type: PhonemeType) -> list:
     monkeypatch.setattr(
         infer_torch, "EspeakPhonemizer", stub_phonemizer("EspeakPhonemizer")
     )
-    monkeypatch.setattr(
-        infer_torch.VitsModel,
-        "load_from_checkpoint",
-        lambda *args, **kwargs: _StubModel(),
-    )
+    monkeypatch.setattr(infer_torch, "load_vits_model", lambda path: _StubModel())
 
     config = json.loads((_TEST_DIR / "test_voice.onnx.json").read_text("utf-8"))
     config["phoneme_type"] = phoneme_type.value
