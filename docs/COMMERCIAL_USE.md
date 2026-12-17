@@ -43,7 +43,7 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 recordings. Apart from `ar_JO-clartts-medium`,
 `en_GB-northern_english_male-medium`, `en_US-sam-medium` and
 `eu_ES-antton-medium`, these voices' own datasets are
-CC0 as well, so nothing in the chain asks anything of you.
+CC0 or public domain as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
@@ -60,6 +60,7 @@ CC0 as well, so nothing in the chain asks anything of you.
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
 | `hu_HU-imre-medium` | CC0 |
+| `ja_JP-kokoro-medium` | Public domain (LibriVox readings). Needs Piper 1.7.0 or higher |
 | `ne_NP-chitwan-medium` | CC0 |
 | `nl_BE-flemishguy-medium` | CC0 |
 | `nl_NL-alex-medium` | CC0 |
@@ -91,6 +92,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `bn_BD-google-medium` | CC BY-SA 4.0, plus the [CMU Indic license][cmu] for speaker `rm` | 16 speakers. The CMU license asks you to keep its copyright notice, which is in the `MODEL_CARD` |
 | `ca_ES-upc_ona-medium` | CC BY-SA 3.0 ES | `ca_ES-upc_ona-x_low` is trained from scratch |
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
+| `cy_GB-bu_tts-medium` | CC0 | 7 speakers |
 | `de_DE-kerstin-medium` | CC0 | |
 | `en_GB-alba-medium` | CC BY 4.0 | |
 | `en_GB-aru-medium` | CC BY 4.0 | 12 speakers |
