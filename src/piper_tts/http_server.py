@@ -92,6 +92,8 @@ def main() -> None:
     if not args.download_dir:
         # Download voices to first data directory if not specified
         args.download_dir = args.data_dir[0]
+    elif args.download_dir not in args.data_dir:
+        args.data_dir.append(args.download_dir)
 
     download_dir = Path(args.download_dir)
 
