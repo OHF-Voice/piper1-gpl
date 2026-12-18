@@ -151,6 +151,9 @@ def main() -> None:
         # Input text from args or stdin
         texts: Iterable[str]
         if unknown_args:
+            # parse_known_args leaves the option separator in the text.
+            if unknown_args[0] == "--":
+                unknown_args = unknown_args[1:]
             texts = [" ".join(unknown_args)]
         else:
             texts = sys.stdin
