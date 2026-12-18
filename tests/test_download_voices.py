@@ -1,5 +1,6 @@
 """Tests for downloading voices."""
 
+import hashlib
 import io
 import json
 import threading
@@ -60,7 +61,7 @@ def clear_voices_cache():
 
 
 def test_download_current_name(tmp_path: Path) -> None:
-    """Test that a current voice name downloads without consulting voices.json."""
+    """Test that a current voice name downloads without resolving it first."""
     fake = FakeUrlopen({"en_US-lessac-medium": b"fake"})
     with patch.object(download_voices, "urlopen", fake):
         name = download_voices.download_voice("en_US-lessac-medium", tmp_path)
@@ -70,9 +71,9 @@ def test_download_current_name(tmp_path: Path) -> None:
     assert (tmp_path / "en_US-lessac-medium.onnx").read_bytes() == b"fake"
     assert (tmp_path / "en_US-lessac-medium.onnx.json").read_bytes() == b"fake"
 
-    # voices.json is only fetched when a name has to be resolved
-    assert download_voices.VOICES_JSON not in fake.requested
+    # voices.json is only needed to check the downloaded files
     assert "en/en_US/lessac/medium/en_US-lessac-medium.onnx" in fake.requested[0]
+    assert fake.requested.count(download_voices.VOICES_JSON) == 1
 
 
 def test_download_legacy_name(tmp_path: Path) -> None:
@@ -125,29 +126,30 @@ def test_missing_voice(tmp_path: Path) -> None:
 
 
 # -----------------------------------------------------------------------------
-# Interrupted downloads, served over a real HTTP connection since urlopen's own
-# handling of a dropped connection is what's under test.
+# Interrupted and damaged downloads, served over a real HTTP connection since
+# urlopen's own handling of a dropped connection is under test.
 
 _VOICE = "en_US-lessac-medium"
 _PAYLOADS = {".onnx": b"complete model data", ".onnx.json": b'{"audio": {}}'}
 
 
 class VoiceServer:
-    """Records requests and which file extensions to cut short."""
+    """Records requests and which file extensions to cut short or damage."""
 
     def __init__(self) -> None:
         """Start with every response complete."""
         self.short_extensions: Set[str] = set()
+        self.damaged_extensions: Set[str] = set()
         self.requested: List[str] = []
 
 
 @pytest.fixture(name="voice_server")
 def fixture_voice_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[VoiceServer]:
-    """Serve voice files, closing early for extensions in short_extensions."""
+    """Serve voice files, with some cut short or damaged."""
     voice_server = VoiceServer()
 
     class VoiceRequestHandler(BaseHTTPRequestHandler):
-        """Serve complete or truncated voice files."""
+        """Serve complete, truncated or damaged voice files."""
 
         def do_GET(self) -> None:  # pylint: disable=invalid-name
             """Send the requested file."""
@@ -159,6 +161,8 @@ def fixture_voice_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[VoiceServe
             self.end_headers()
             if extension in voice_server.short_extensions:
                 payload = payload[: len(payload) // 2]
+            if extension in voice_server.damaged_extensions:
+                payload = bytes(len(payload))
             self.wfile.write(payload)
 
         def log_message(self, *args) -> None:  # pylint: disable=arguments-differ
@@ -169,6 +173,16 @@ def fixture_voice_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[VoiceServe
             download_voices,
             "URL_FORMAT",
             f"http://127.0.0.1:{server.server_port}/{{extension}}",
+        )
+        voice_files = {
+            f"en/en_US/lessac/medium/{_VOICE}{extension}": {
+                "size_bytes": len(payload),
+                "md5_digest": hashlib.md5(payload).hexdigest(),
+            }
+            for extension, payload in _PAYLOADS.items()
+        }
+        monkeypatch.setattr(
+            download_voices, "_VOICES_DICT", {_VOICE: {"files": voice_files}}
         )
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -213,6 +227,22 @@ def test_interrupted_download(
     assert _dir_contents(tmp_path) == {
         f"{_VOICE}{extension}": payload for extension, payload in _PAYLOADS.items()
     }
+
+
+@pytest.mark.parametrize("damaged_extension", _PAYLOADS)
+def test_damaged_download(
+    tmp_path: Path, voice_server: VoiceServer, damaged_extension: str
+) -> None:
+    """Test that a file of the right size with wrong bytes is not kept."""
+    original_files = {f"{_VOICE}{ext}": b"original" for ext in _PAYLOADS}
+    for name, data in original_files.items():
+        (tmp_path / name).write_bytes(data)
+
+    voice_server.damaged_extensions.add(damaged_extension)
+    with pytest.raises(OSError, match="does not match voices.json"):
+        download_voices.download_voice(_VOICE, tmp_path, force_redownload=True)
+
+    assert _dir_contents(tmp_path) == original_files
 
 
 @pytest.mark.parametrize("existing_extension", _PAYLOADS)
