@@ -75,6 +75,23 @@ foreach(mnemonic tS dZ S N X)
     string(REPLACE "\n  ipa ${mnemonic}\n" "\n" content "${content}")
 endforeach()
 file(WRITE "${path}" "${content}")
+
+# espeak-ng's Uzbek rules match the digraph "ng" (ŋ) before the letter gʻ, so in
+# n + gʻ (qoʻngʻiroq, qorongʻu) the gʻ is lost: the ʻ left over is read as a
+# glottal stop, giving qoŋʔyɾɑq. A longer rule for "ngʻ" reads n + ʁ. Not
+# upstream yet.
+set(path "${ESPEAKNG_SOURCE_DIR}/dictsource/uz_rules")
+file(READ "${path}" content)
+string(FIND "${content}" "\n    ngʻ" patched)
+if(patched EQUAL -1)
+    set(anchor "\n    ng   N\n")
+    string(FIND "${content}" "${anchor}" anchor_pos)
+    if(anchor_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: 'ng   N' rule not found")
+    endif()
+    string(REPLACE "${anchor}" "\n    ng   N\n    ngʻ  nQ\"\n" content "${content}")
+    file(WRITE "${path}" "${content}")
+endif()
 ]=])
 
 ExternalProject_Add(espeak_ng_external
