@@ -92,3 +92,41 @@ def test_setup_raises_when_no_utterance_is_usable(tmp_path):
 
     with pytest.raises(ValueError, match="No usable utterances"):
         data.setup("fit")
+
+
+def _add_bom(csv_path):
+    # Notepad and Excel on Windows save a UTF-8 metadata.csv with a BOM
+    csv_path.write_bytes(b"\xef\xbb\xbf" + csv_path.read_bytes())
+
+
+def test_setup_keeps_the_first_utterance_of_a_csv_with_a_bom(tmp_path, caplog):
+    data = _data_module(tmp_path, [("utt1", "hello"), ("utt2", "world")])
+    _write_cache(data, 1, "hello")
+    _write_cache(data, 2, "world")
+    _add_bom(data.csv_path)
+
+    with caplog.at_level(logging.WARNING):
+        data.setup("fit")
+
+    assert _dataset_size(data) == 2
+    assert "Missing audio file" not in caplog.text
+
+
+def test_prepare_data_keeps_the_first_utterance_of_a_csv_with_a_bom(
+    tmp_path, monkeypatch, caplog
+):
+    data = _data_module(
+        tmp_path, [("utt1", "hello"), ("utt2", "world")], phoneme_type="text"
+    )
+    # Audio is already cached; only the phoneme cache needs building.
+    _write_cache(data, 1, "hello", ("audio.pt", "spec.pt"))
+    _write_cache(data, 2, "world", ("audio.pt", "spec.pt"))
+    _add_bom(data.csv_path)
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    with caplog.at_level(logging.WARNING):
+        data.prepare_data()
+
+    cache_id = utils_module.get_cache_id(1, "hello")
+    assert (data.cache_dir / f"{cache_id}.phonemes.pt").exists()
+    assert "Missing audio file" not in caplog.text
