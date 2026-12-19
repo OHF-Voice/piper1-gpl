@@ -23,7 +23,12 @@ _TESTS_DIR = Path(__file__).parent
 _TEST_VOICE = _TESTS_DIR / "test_voice.onnx"
 
 
-def test_synthesize_returns_wav_content_type(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "content_type", ["application/json", "application/x-www-form-urlencoded"]
+)
+def test_synthesize_returns_wav_content_type(
+    monkeypatch: pytest.MonkeyPatch, content_type: str
+) -> None:
     """Declare the synthesized WAV as audio in the HTTP response."""
     monkeypatch.setattr(
         sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
@@ -32,10 +37,45 @@ def test_synthesize_returns_wav_content_type(monkeypatch: pytest.MonkeyPatch) ->
         http_server.main()
 
     with run.call_args.args[0].test_client() as client:
-        response = client.post("/synthesize", json={"text": "This is a test."})
+        response = client.post(
+            "/synthesize",
+            data=json.dumps({"text": "This is a test."}),
+            content_type=content_type,
+        )
 
     assert response.status_code == 200
     assert response.mimetype == "audio/wav"
+
+
+@pytest.mark.parametrize("endpoint", ["/synthesize", "/download"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"{",
+        b"null",
+        b"[]",
+        b"{}",
+        b'{"text": 1, "voice": 1}',
+        b'{"text": " ", "voice": " "}',
+    ],
+)
+def test_invalid_request_returns_bad_request(
+    monkeypatch: pytest.MonkeyPatch, endpoint: str, body: bytes
+) -> None:
+    """Reject malformed JSON and missing or invalid required fields as client errors."""
+    monkeypatch.setattr(
+        sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
+    )
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    with run.call_args.args[0].test_client() as client, patch.object(
+        http_server, "download_voice"
+    ) as download:
+        response = client.post(endpoint, data=body, content_type="application/json")
+
+    assert response.status_code == 400
+    download.assert_not_called()
 
 
 def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
