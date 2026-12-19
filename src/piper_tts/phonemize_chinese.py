@@ -269,6 +269,7 @@ class ChinesePhonemizer:
             return f"{num_words}度"
 
         text = TEMP_PATTERN.sub(replace_temp, text)
+        text = re.sub(r"(?<!\d)−(?=\d)", "-", text)
 
         # 2) Percentages: 77% → 百分之七十七
         def replace_percent(m: re.Match) -> str:
