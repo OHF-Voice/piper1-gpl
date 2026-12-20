@@ -41,9 +41,9 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
 recordings. Apart from `ar_JO-clartts-medium`,
-`en_GB-northern_english_male-medium`, `en_US-sam-medium` and
-`eu_ES-antton-medium`, these voices' own datasets are
-CC0 or public domain as well, so nothing in the chain asks anything of you.
+`en_GB-northern_english_male-medium`, `en_US-sam-medium`,
+`eu_ES-antton-medium` and `pt_BR-edresson-medium`, these voices' own datasets
+are CC0 or public domain as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
@@ -70,6 +70,7 @@ CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `pl_PL-darkman-medium` | CC0 |
 | `pl_PL-mc_speech-medium` | CC0 |
 | `pt_BR-cadu-medium` | CC0 |
+| `pt_BR-edresson-medium` | CC BY 4.0 |
 | `pt_BR-jeff-medium` | CC0 |
 | `ro_RO-mihai-medium` | CC0 |
 | `ru_RU-denis-medium` | CC0 |
@@ -94,10 +95,12 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
 | `cy_GB-bu_tts-medium` | CC0 | 7 speakers |
 | `de_DE-kerstin-medium` | CC0 | |
+| `el_GR-rapunzelina-medium` | CC0 | `el_GR-rapunzelina-low` still descends from lessac |
 | `en_GB-alba-medium` | CC BY 4.0 | |
 | `en_GB-aru-medium` | CC BY 4.0 | 12 speakers |
 | `en_GB-cori-medium` | CC BY 4.0 | Same reader and dataset as the base |
 | `en_GB-jenny_dioco-medium` | [Custom][jenny] | Commercial use permitted; the voice must be called "Jenny", and "Jenny (Dioco)" where practical |
+| `en_GB-southern_english_female-medium` | CC BY-SA 4.0 | 28 speakers. New quality; `en_GB-southern_english_female-low` still descends from ryan |
 | `en_GB-vctk-medium` | CC BY 4.0 | 109 speakers |
 | `en_US-kathleen-medium` | CC0 | New quality; `en_US-kathleen-low` still descends from ryan |
 | `es_ES-sharvard-medium` | CC BY 3.0 | |
@@ -148,7 +151,6 @@ These voices have no base model, so only their own dataset matters.
 | `ca_ES-upc_ona-x_low` | CC BY-SA 3.0 ES |
 | `ca_ES-upc_pau-x_low` | CC BY-SA 3.0 ES |
 | `de_DE-mls-medium` | CC BY 4.0 |
-| `el_GR-rapunzelina-medium` | CC0 |
 | `en_GB-cori-high` | Public domain |
 | `en_US-john-medium` | Public domain (fine-tuned from `en_US-kristin-medium`) |
 | `en_US-kristin-medium` | Public domain |
