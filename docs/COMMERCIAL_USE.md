@@ -56,6 +56,7 @@ are CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `en_US-joe-medium` | CC0 |
 | `en_US-mike-medium` | CC0 |
 | `en_US-sam-medium` | Apache 2.0 |
+| `es_ES-carlfm-medium` | Public domain (LibriVox readings). Replaces `es_ES-carlfm-x_low` |
 | `es_ES-davefx-medium` | CC0 |
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
@@ -111,6 +112,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `gu_IN-google-medium` | CC BY-SA 4.0 | 35 speakers |
 | `hu_HU-anna-medium` | CC0 | |
 | `hu_HU-berta-medium` | CC0 | |
+| `is_IS-talromur-medium` | CC BY 4.0 | 4 speakers |
 | `it_IT-paola-medium` | CC0 | Retrained on a different recording set than the earlier paola |
 | `kn_IN-google-medium` | CC BY-SA 4.0 | 45 speakers |
 | `ml_IN-google-medium` | CC BY-SA 4.0 | 38 speakers |
@@ -158,7 +160,6 @@ These voices have no base model, so only their own dataset matters.
 | `en_US-ljspeech-high` | Public domain |
 | `en_US-ljspeech-medium` | Public domain |
 | `en_US-norman-medium` | Public domain |
-| `es_ES-carlfm-x_low` | Public domain |
 | `fr_FR-mls-medium` | CC BY 4.0 |
 | `it_IT-serena-high` | CC BY 4.0 |
 | `it_IT-serena-medium` | CC BY 4.0 |
