@@ -372,32 +372,37 @@ class PiperVoice:
         phonemes: list[list[str]] = []
         text_parts = _PHONEME_BLOCK_PATTERN.split(text)
         prev_raw_phonemes = False
+        pending_space = False
         for i, text_part in enumerate(text_parts):
             if text_part.startswith("[["):
                 prev_raw_phonemes = True
-
-                # Phonemes
-                if not phonemes:
-                    # Start new sentence
-                    phonemes.append([])
-
-                # A preceding raw block may have added this separator already.
-                if (
-                    (i > 0)
-                    and text_parts[i - 1].endswith(" ")
-                    and phonemes[-1][-1:] != [" "]
-                ):
-                    phonemes[-1].append(" ")
-
-                phonemes[-1].extend(
-                    split_raw_phonemes(
-                        text_part[2:-2].strip(),
-                        vowel_clusters=self.config.vowel_clusters,
-                    )
+                raw_phonemes = split_raw_phonemes(
+                    text_part[2:-2].strip(),
+                    vowel_clusters=self.config.vowel_clusters,
                 )
 
-                if (i < (len(text_parts)) - 1) and (text_parts[i + 1].startswith(" ")):
-                    phonemes[-1].append(" ")
+                if raw_phonemes:
+                    # Phonemes
+                    if not phonemes:
+                        # Start new sentence
+                        phonemes.append([])
+
+                    # Emit at most one boundary space, and never at the start
+                    # of a sentence.
+                    if (
+                        (pending_space or ((i > 0) and text_parts[i - 1].endswith(" ")))
+                        and phonemes[-1]
+                        and (phonemes[-1][-1] != " ")
+                    ):
+                        phonemes[-1].append(" ")
+
+                    phonemes[-1].extend(raw_phonemes)
+                    pending_space = False
+                elif (i > 0) and text_parts[i - 1].endswith(" "):
+                    pending_space = True
+
+                if (i < (len(text_parts) - 1)) and text_parts[i + 1].startswith(" "):
+                    pending_space = True
 
                 continue
 
@@ -420,12 +425,23 @@ class PiperVoice:
                     vowel_clusters=self.config.vowel_clusters,
                 )
 
-                if prev_raw_phonemes and text_part_phonemes:
-                    # Add to previous block of phonemes first if it came from [[ raw phonemes]]
-                    phonemes[-1].extend(text_part_phonemes[0])
-                    text_part_phonemes = text_part_phonemes[1:]
+                if text_part_phonemes and any(text_part_phonemes):
+                    if prev_raw_phonemes and phonemes:
+                        # Add to previous block of phonemes first if it came from [[ raw phonemes]]
+                        if (
+                            (pending_space or text_part.startswith(" "))
+                            and text_part_phonemes[0]
+                            and phonemes[-1]
+                            and (phonemes[-1][-1] != " ")
+                        ):
+                            phonemes[-1].append(" ")
 
-                phonemes.extend(text_part_phonemes)
+                        phonemes[-1].extend(text_part_phonemes[0])
+                        text_part_phonemes = text_part_phonemes[1:]
+
+                    pending_space = False
+
+                    phonemes.extend(text_part_phonemes)
 
             prev_raw_phonemes = False
 

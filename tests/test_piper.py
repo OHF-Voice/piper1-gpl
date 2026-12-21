@@ -602,6 +602,29 @@ def test_adjacent_raw_phonemes() -> None:
     assert voice.phonemize("[[a]][[b]]") == voice.phonemize("[[ab]]")
 
 
+def test_raw_phoneme_edge_whitespace() -> None:
+    """Empty and edge raw blocks must not add leading, trailing, or extra spaces."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    assert voice.phonemize("hello [[ ]] world") == voice.phonemize("hello world")
+    assert voice.phonemize("hello [[ ]] [[ ]] world") == voice.phonemize("hello world")
+    assert voice.phonemize("hello [[ ]]world") == voice.phonemize("hello world")
+    assert voice.phonemize("hello [[ ]] world[[b]]") == [
+        [*voice.phonemize("hello world")[0], "b"]
+    ]
+    assert voice.phonemize("[[a]] [[ ]] [[b]]") == voice.phonemize("[[a b]]")
+    assert voice.phonemize("[[a]] [[ ]][[b]]") == voice.phonemize("[[a b]]")
+    assert voice.phonemize("[[a]][[ ]] [[b]]") == voice.phonemize("[[a b]]")
+    assert voice.phonemize("[[a]][[ ]] world") == voice.phonemize("[[a]] world")
+    assert voice.phonemize("[[ ]] hello") == voice.phonemize("hello")
+    assert voice.phonemize("hello [[ ]]") == voice.phonemize("hello")
+    assert voice.phonemize("hello [[ ]] [[ ]]") == voice.phonemize("hello")
+    assert voice.phonemize(" [[a]]") == [["a"]]
+    assert voice.phonemize("[[a]] ") == [["a"]]
+    assert voice.phonemize("[[ ]] [[a]]") == [["a"]]
+    assert not voice.phonemize("[[ ]] [[ ]]")
+    assert not voice.phonemize("[[ ]]")
+
+
 def test_raw_phonemes_match_espeak() -> None:
     """Test that [[ raw phonemes ]] are split like espeak-ng output."""
     voice = PiperVoice.load(_TEST_VOICE)
