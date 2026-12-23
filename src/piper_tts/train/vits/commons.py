@@ -106,7 +106,8 @@ def subsequent_mask(length: int):
     return mask
 
 
-@torch.jit.script
+# PyTorch 2.16 removed torch.jit.script
+@getattr(torch.jit, "script", lambda fn: fn)
 def fused_add_tanh_sigmoid_multiply(input_a, input_b, n_channels):
     n_channels_int = n_channels[0]
     in_act = input_a + input_b
