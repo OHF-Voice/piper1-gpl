@@ -93,9 +93,7 @@ def test_prepare_data_phonemizes_an_edited_transcript_again(
 
     cache_id = utils_module.get_cache_id(1, edited_text)
     phonemes = (data.cache_dir / f"{cache_id}.phonemes.txt").read_text("utf-8")
-    edited_phonemes = dataset_module.EspeakPhonemizer().phonemize(
-        "en-us", edited_text
-    )
+    edited_phonemes = dataset_module.EspeakPhonemizer().phonemize("en-us", edited_text)
     assert phonemes.splitlines() == ["".join(s) for s in edited_phonemes]
 
 
