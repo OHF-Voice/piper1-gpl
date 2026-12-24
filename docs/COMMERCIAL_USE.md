@@ -60,6 +60,7 @@ are CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `es_ES-davefx-medium` | CC0 |
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
+| `fr_FR-gilles-medium` | CC0. Replaces `fr_FR-gilles-low` |
 | `hu_HU-imre-medium` | CC0 |
 | `ja_JP-kokoro-medium` | Public domain (LibriVox readings). Needs Piper 1.7.0 or higher |
 | `ne_NP-chitwan-medium` | CC0 |
@@ -128,6 +129,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `sk_SK-lili-medium` | CC0 | |
 | `ta_IN-google-medium` | CC BY-SA 4.0 | 40 speakers |
 | `te_IN-google-medium` | CC BY-SA 4.0 | 39 speakers |
+| `tt_RU-issai_female-medium` | CC BY 4.0 | |
 | `uk_UA-lada-medium` | Apache 2.0 | New quality; `uk_UA-lada-x_low` is trained from scratch |
 | `uz_UZ-cv30fd02-medium` | CC0 | One Common Voice contributor; needs Piper 1.9.0 or higher |
 | `vi_VN-vais1000-medium` | CC BY 4.0 | |
@@ -203,6 +205,9 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
   hfc_male, ryan, semaine, l2arctic, saspeech, kss, hi_fi_captain, tsync2,
   lanfrica and xiao_ya.
 * **Datasets with no documented license**, such as amy, irina and huayan.
+  `en_US-danny-medium` is in this group: it is now fine-tuned from rdh, but
+  its Mycroft recordings point to the Mimic 3 voices repository and state no
+  license.
   `fa_IR-magnoliasis` is in this group: its Kaggle dataset lists no license
   and does not say who the speaker is or where the recordings came from.
   `en_US-arctic-medium` is in this group too, although it is now fine-tuned
