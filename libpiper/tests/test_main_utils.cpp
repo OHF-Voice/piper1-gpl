@@ -174,3 +174,33 @@ TEST_F(MainUtilsTest, ParseArgsG2pwAlias) {
   ASSERT_TRUE(runConfig.g2pwModelDir.has_value());
   EXPECT_EQ(runConfig.g2pwModelDir.value(), "/custom/g2pw");
 }
+
+TEST_F(MainUtilsTest, ParseArgsRawOutput) {
+  for (const char *flag : {"--output_raw", "--output-raw"}) {
+    piper::RunConfig runConfig;
+    const char *argv[] = {"test_program", "--model", "model.onnx", flag};
+    int argc = sizeof(argv) / sizeof(argv[0]);
+
+    parseArgsLogic(argc, const_cast<char **>(argv), runConfig);
+
+    EXPECT_EQ(runConfig.outputType, piper::OUTPUT_RAW);
+    EXPECT_FALSE(runConfig.outputPath.has_value());
+  }
+}
+
+TEST_F(MainUtilsTest, ParseArgsLastOutputModeWins) {
+  piper::RunConfig runConfig;
+  const char *argv[] = {"test_program", "--model", "model.onnx",
+                        "--output_dir", ".",       "--output_raw"};
+  parseArgsLogic(sizeof(argv) / sizeof(argv[0]), const_cast<char **>(argv),
+                 runConfig);
+  EXPECT_EQ(runConfig.outputType, piper::OUTPUT_RAW);
+  EXPECT_FALSE(runConfig.outputPath.has_value());
+
+  piper::RunConfig wavConfig;
+  const char *wavArgv[] = {"test_program", "--model", "model.onnx",
+                           "--output_raw", "-f",      "-"};
+  parseArgsLogic(sizeof(wavArgv) / sizeof(wavArgv[0]),
+                 const_cast<char **>(wavArgv), wavConfig);
+  EXPECT_EQ(wavConfig.outputType, piper::OUTPUT_STDOUT);
+}

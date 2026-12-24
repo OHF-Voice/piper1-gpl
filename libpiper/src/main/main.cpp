@@ -14,6 +14,7 @@
 #endif
 
 #ifdef _WIN32
+#include <cstdio>
 #include <fcntl.h>
 #include <io.h>
 #endif
@@ -41,6 +42,12 @@ auto main(int argc, char *argv[]) -> int {
 #ifdef _WIN32
     // Required on Windows to show IPA symbols
     SetConsoleOutputCP(CP_UTF8);
+    // Piped WAV and raw PCM must not acquire CRLF bytes on Windows.
+    if ((runConfig.outputType == piper::OUTPUT_STDOUT ||
+         runConfig.outputType == piper::OUTPUT_RAW) &&
+        _setmode(_fileno(stdout), _O_BINARY) == -1) {
+      throw std::runtime_error("Could not set Piper stdout to binary mode");
+    }
 #endif
     piper_synthesizer *piper;
 
