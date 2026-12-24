@@ -41,9 +41,9 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
 recordings. Apart from `ar_JO-clartts-medium`,
-`en_GB-northern_english_male-medium`, `en_US-sam-medium` and
-`eu_ES-antton-medium`, these voices' own datasets are
-CC0 or public domain as well, so nothing in the chain asks anything of you.
+`en_GB-northern_english_male-medium`, `en_US-sam-medium`,
+`eu_ES-antton-medium` and `pt_BR-edresson-medium`, these voices' own datasets
+are CC0 or public domain as well, so nothing in the chain asks anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
@@ -56,9 +56,11 @@ CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `en_US-joe-medium` | CC0 |
 | `en_US-mike-medium` | CC0 |
 | `en_US-sam-medium` | Apache 2.0 |
+| `es_ES-carlfm-medium` | Public domain (LibriVox readings). Replaces `es_ES-carlfm-x_low` |
 | `es_ES-davefx-medium` | CC0 |
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
+| `fr_FR-gilles-medium` | CC0. Replaces `fr_FR-gilles-low` |
 | `hu_HU-imre-medium` | CC0 |
 | `ja_JP-kokoro-medium` | Public domain (LibriVox readings). Needs Piper 1.7.0 or higher |
 | `ne_NP-chitwan-medium` | CC0 |
@@ -70,6 +72,7 @@ CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `pl_PL-darkman-medium` | CC0 |
 | `pl_PL-mc_speech-medium` | CC0 |
 | `pt_BR-cadu-medium` | CC0 |
+| `pt_BR-edresson-medium` | CC BY 4.0 |
 | `pt_BR-jeff-medium` | CC0 |
 | `ro_RO-mihai-medium` | CC0 |
 | `ru_RU-denis-medium` | CC0 |
@@ -94,10 +97,12 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
 | `cy_GB-bu_tts-medium` | CC0 | 7 speakers |
 | `de_DE-kerstin-medium` | CC0 | |
+| `el_GR-rapunzelina-medium` | CC0 | `el_GR-rapunzelina-low` still descends from lessac |
 | `en_GB-alba-medium` | CC BY 4.0 | |
 | `en_GB-aru-medium` | CC BY 4.0 | 12 speakers |
 | `en_GB-cori-medium` | CC BY 4.0 | Same reader and dataset as the base |
 | `en_GB-jenny_dioco-medium` | [Custom][jenny] | Commercial use permitted; the voice must be called "Jenny", and "Jenny (Dioco)" where practical |
+| `en_GB-southern_english_female-medium` | CC BY-SA 4.0 | 28 speakers. New quality; `en_GB-southern_english_female-low` still descends from ryan |
 | `en_GB-vctk-medium` | CC BY 4.0 | 109 speakers |
 | `en_US-kathleen-medium` | CC0 | New quality; `en_US-kathleen-low` still descends from ryan |
 | `es_ES-sharvard-medium` | CC BY 3.0 | |
@@ -108,6 +113,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `gu_IN-google-medium` | CC BY-SA 4.0 | 35 speakers |
 | `hu_HU-anna-medium` | CC0 | |
 | `hu_HU-berta-medium` | CC0 | |
+| `is_IS-talromur-medium` | CC BY 4.0 | 4 speakers |
 | `it_IT-paola-medium` | CC0 | Retrained on a different recording set than the earlier paola |
 | `kn_IN-google-medium` | CC BY-SA 4.0 | 45 speakers |
 | `ml_IN-google-medium` | CC BY-SA 4.0 | 38 speakers |
@@ -123,6 +129,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `sk_SK-lili-medium` | CC0 | |
 | `ta_IN-google-medium` | CC BY-SA 4.0 | 40 speakers |
 | `te_IN-google-medium` | CC BY-SA 4.0 | 39 speakers |
+| `tt_RU-issai_female-medium` | CC BY 4.0 | |
 | `uk_UA-lada-medium` | Apache 2.0 | New quality; `uk_UA-lada-x_low` is trained from scratch |
 | `uz_UZ-cv30fd02-medium` | CC0 | One Common Voice contributor; needs Piper 1.9.0 or higher |
 | `vi_VN-vais1000-medium` | CC BY 4.0 | |
@@ -148,7 +155,6 @@ These voices have no base model, so only their own dataset matters.
 | `ca_ES-upc_ona-x_low` | CC BY-SA 3.0 ES |
 | `ca_ES-upc_pau-x_low` | CC BY-SA 3.0 ES |
 | `de_DE-mls-medium` | CC BY 4.0 |
-| `el_GR-rapunzelina-medium` | CC0 |
 | `en_GB-cori-high` | Public domain |
 | `en_US-john-medium` | Public domain (fine-tuned from `en_US-kristin-medium`) |
 | `en_US-kristin-medium` | Public domain |
@@ -156,7 +162,6 @@ These voices have no base model, so only their own dataset matters.
 | `en_US-ljspeech-high` | Public domain |
 | `en_US-ljspeech-medium` | Public domain |
 | `en_US-norman-medium` | Public domain |
-| `es_ES-carlfm-x_low` | Public domain |
 | `fr_FR-mls-medium` | CC BY 4.0 |
 | `it_IT-serena-high` | CC BY 4.0 |
 | `it_IT-serena-medium` | CC BY 4.0 |
@@ -200,6 +205,9 @@ licensing information lives (see [Voice licensing](LICENSING.md)).
   hfc_male, ryan, semaine, l2arctic, saspeech, kss, hi_fi_captain, tsync2,
   lanfrica and xiao_ya.
 * **Datasets with no documented license**, such as amy, irina and huayan.
+  `en_US-danny-medium` is in this group: it is now fine-tuned from rdh, but
+  its Mycroft recordings point to the Mimic 3 voices repository and state no
+  license.
   `fa_IR-magnoliasis` is in this group: its Kaggle dataset lists no license
   and does not say who the speaker is or where the recordings came from.
   `en_US-arctic-medium` is in this group too, although it is now fine-tuned
