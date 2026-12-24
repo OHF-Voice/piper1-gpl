@@ -66,6 +66,40 @@ def test_prepare_data_keeps_lithuanian_vocative_phonemes(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("text", "edited_text"),
+    [
+        # Edited past the length of the cache file name
+        (
+            "The quick brown fox jumps over the lazy dog and keeps running.",
+            "The quick brown fox jumps over the lazy dog and keeps walking.",
+        ),
+        # Edited in a character that can't be in a file name
+        ("Is it ready", "Is it ready?"),
+    ],
+)
+def test_prepare_data_phonemizes_an_edited_transcript_again(
+    tmp_path, monkeypatch, text, edited_text
+):
+    data = _data_module(tmp_path, [("utt1", text)])
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    # Audio is already cached; only the phonemes are prepared here.
+    for row_text in (text, edited_text):
+        _write_cache(data, 1, row_text, ("audio.pt", "spec.pt"))
+
+    data.prepare_data()
+    data.csv_path.write_text(f"utt1|{edited_text}\n", encoding="utf-8")
+    data.prepare_data()
+
+    cache_id = utils_module.get_cache_id(1, edited_text)
+    phonemes = (data.cache_dir / f"{cache_id}.phonemes.txt").read_text("utf-8")
+    edited_phonemes = dataset_module.EspeakPhonemizer().phonemize(
+        "en-us", edited_text
+    )
+    assert phonemes.splitlines() == ["".join(s) for s in edited_phonemes]
+
+
+@pytest.mark.parametrize(
     ("missing", "warning"),
     [
         ("phonemes.pt", "Missing phoneme ids"),
