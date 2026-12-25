@@ -127,12 +127,15 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `ru_RU-natasha-medium` | CC BY 4.0 | |
 | `si_LK-google-medium` | CC BY-SA 4.0 | 11 speakers |
 | `sk_SK-lili-medium` | CC0 | |
+| `st_ZA-google-medium` | CC BY-SA 4.0 | 4 speakers; needs Piper 1.9.0 or higher |
 | `ta_IN-google-medium` | CC BY-SA 4.0 | 40 speakers |
 | `te_IN-google-medium` | CC BY-SA 4.0 | 39 speakers |
+| `tn_ZA-google-medium` | CC BY-SA 4.0 | 4 speakers; needs Piper 1.9.0 or higher |
 | `tt_RU-issai_female-medium` | CC BY 4.0 | |
 | `uk_UA-lada-medium` | Apache 2.0 | New quality; `uk_UA-lada-x_low` is trained from scratch |
 | `uz_UZ-cv30fd02-medium` | CC0 | One Common Voice contributor; needs Piper 1.9.0 or higher |
 | `vi_VN-vais1000-medium` | CC BY 4.0 | |
+| `xh_ZA-google-medium` | CC BY-SA 4.0 | 7 speakers; needs Piper 1.9.0 or higher |
 | `zh_CN-chaowen-medium` | CC0 | |
 
 ## Synthetic recordings
