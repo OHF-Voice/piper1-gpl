@@ -215,6 +215,12 @@ class TashkeelDiacritizer:
         for c in text:
             if (c in self.input_id_map) or (c in ARABIC_DIACRITICS):
                 valid.append(c)
+            elif c.isspace():
+                # The model only knows the plain space. Dropping "\n", tab or NBSP
+                # glues the neighbouring words together and changes their
+                # diacritics, so the model sees a space and the output keeps the
+                # original character.
+                valid.append(" ")
             elif c in NUMERALS:
                 valid.append(NUMERAL_SYMBOL)
             else:
