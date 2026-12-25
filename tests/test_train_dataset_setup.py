@@ -1,5 +1,6 @@
 """Tests for preparing and loading a VITS training dataset."""
 
+import json
 import logging
 import types
 
@@ -11,7 +12,7 @@ utils_module = pytest.importorskip("piper_tts.train.vits.utils")
 CACHE_SUFFIXES = ("phonemes.pt", "audio.pt", "spec.pt")
 
 
-def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None):
+def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None, **kwargs):
     audio_dir = tmp_path / "wavs"
     audio_dir.mkdir()
     lines = []
@@ -34,6 +35,7 @@ def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None):
         validation_split=0.0,
         num_test_examples=0,
         phoneme_type=phoneme_type,
+        **kwargs,
     )
     data.piper_config = types.SimpleNamespace(speaker_id_map={})
     return data
@@ -63,6 +65,18 @@ def test_prepare_data_keeps_lithuanian_vocative_phonemes(tmp_path, monkeypatch):
     cache_id = utils_module.get_cache_id(1, text)
     phonemes = (data.cache_dir / f"{cache_id}.phonemes.txt").read_text("utf-8")
     assert "ˈmaːːma" in phonemes
+
+
+def test_prepare_data_writes_hop_length_to_config(tmp_path, monkeypatch):
+    """Alignments and streaming turn frames into samples with hop_length."""
+    data = _data_module(tmp_path, [("utt1", "hello")], hop_length=512)
+    _write_cache(data, 1, "hello", ("audio.pt", "spec.pt"))
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    data.prepare_data()
+
+    config = json.loads(data.config_path.read_text("utf-8"))
+    assert config["hop_length"] == 512
 
 
 @pytest.mark.parametrize(
