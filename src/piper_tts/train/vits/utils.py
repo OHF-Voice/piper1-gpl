@@ -1,5 +1,6 @@
 """Utility methods."""
 
+import hashlib
 import logging
 from pathlib import Path
 from typing import Dict, Optional, Union
@@ -63,5 +64,13 @@ def get_cache_id(
     if speaker_id is not None:
         speaker_id_str = f"_{speaker_id}"
 
-    cache_id = str(row_number) + speaker_id_str + "_" + sanitize_filename(text)
-    return cache_id[:max_length]
+    text_id = sanitize_filename(text)
+    cache_id = str(row_number) + speaker_id_str + "_" + text_id
+    if (len(cache_id) <= max_length) and (text_id == text):
+        return cache_id
+
+    # The name can't hold the whole text (it is cut, or characters were removed
+    # from it), so add a hash of the text: cached files are never rewritten, and
+    # an edit to the text must give a new id for it to be phonemized again.
+    text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return cache_id[: max_length - len(text_hash) - 1] + "_" + text_hash
