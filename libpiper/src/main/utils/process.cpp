@@ -11,6 +11,29 @@
 
 using json = nlohmann::json;
 
+piper_synthesize_options getSynthesizeOptions(const piper::RunConfig &runConfig,
+                                              piper_synthesizer *piper) {
+  piper_synthesize_options options = piper_default_synthesize_options(piper);
+
+  if (runConfig.speakerId) {
+    options.speaker_id = runConfig.speakerId.value();
+  }
+
+  if (runConfig.noiseScale) {
+    options.noise_scale = runConfig.noiseScale.value();
+  }
+
+  if (runConfig.lengthScale) {
+    options.length_scale = runConfig.lengthScale.value();
+  }
+
+  if (runConfig.noiseW) {
+    options.noise_w_scale = runConfig.noiseW.value();
+  }
+
+  return options;
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void processInputStream(piper::RunConfig &runConfig, piper_synthesizer *piper,
                         piper_synthesize_options *options) {
