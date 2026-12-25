@@ -199,6 +199,13 @@ PERCENT_PATTERN = re.compile(
     r"(?P<num>-?\d+(?:\.\d+)?|[零〇一二三四五六七八九十百千万亿两点]+)\s*(?:%|％)"
 )
 
+# A hyphen between two numbers or after a Latin letter: 3-5天, 5%-10%, A-1.
+# It is not a minus sign, so it becomes a dash (a short pause).
+HYPHEN_PATTERN = re.compile(r"(?<=[0-9A-Za-z%％℃])-(?=-?\d)")
+
+# Thousands separators inside a number: 1,250 / 1,400,000
+GROUPED_NUMBER_PATTERN = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!,?\d)")
+
 
 class ChinesePhonemizer:
     """Phonemize Chinese text using g2pW."""
@@ -254,6 +261,9 @@ class ChinesePhonemizer:
 
     def _numbers_to_words(self, text: str) -> str:
         # TODO: dates/times/ordinals
+
+        text = GROUPED_NUMBER_PATTERN.sub(lambda m: m.group(0).replace(",", ""), text)
+        text = HYPHEN_PATTERN.sub("—", text)
 
         # 1) Temperatures: -7°C → 零下七度; 7.5°C → 七点五度
         def replace_temp(m: re.Match) -> str:
