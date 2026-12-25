@@ -142,45 +142,6 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
     assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
 
 
-def test_assamese_nukta_letters_and_bengali_ra_patched() -> None:
-    """as_rules spelled out words with ড় ঢ় য় typed as letter + nukta (the NFC
-    form), with the one-letter ড় ঢ়, or with the Bengali র; CMakeLists.txt
-    patches them all to read like the one-letter forms and ৰ.
-
-    Without the patch "বাড়ি" (house) phonemizes to the names of its letters.
-    """
-    phonemizer = EspeakPhonemizer()
-    nukta = "\u09bc"
-    pairs = [
-        # বাড়ি, house
-        ("\u09ac\u09be\u09a1" + nukta + "\u09bf", "\u09ac\u09be\u09dc\u09bf"),
-        # গাঢ়, deep
-        ("\u0997\u09be\u09a2" + nukta, "\u0997\u09be\u09dd"),
-        # মায়া, affection
-        ("\u09ae\u09be\u09af" + nukta + "\u09be", "\u09ae\u09be\u09df\u09be"),
-        # আৰু, and, typed with the Bengali র
-        ("\u0986\u09b0\u09c1", "\u0986\u09f0\u09c1"),
-    ]
-    for typed, assamese in pairs:
-        (phonemes,) = phonemizer.phonemize("as", assamese)
-        assert " " not in phonemes, assamese
-        assert phonemizer.phonemize("as", typed) == [phonemes], typed
-
-    (house,) = phonemizer.phonemize("as", pairs[0][0])
-    assert "".join(house) == "bˈar.i"
-
-
-def test_odia_wa_patched() -> None:
-    """or_rules had no rule for ୱ (U+0B71), so words with it were spelled out;
-    CMakeLists.txt reads it as ଵ (U+0B35)."""
-    phonemizer = EspeakPhonemizer()
-    # ଦ୍ୱାରା, by
-    (by_wa,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b71\u0b3e\u0b30\u0b3e")
-    (by_va,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b35\u0b3e\u0b30\u0b3e")
-    assert by_wa == by_va
-    assert "".join(by_wa) == "dwˈaɾa"
-
-
 def test_get_phonemes_does_not_leak_clauses() -> None:
     """Each clause tuple is referenced only by the returned list.
 
@@ -226,3 +187,42 @@ def test_words_stay_apart_after_an_ellipsis() -> None:
     """
     sentences = EspeakPhonemizer().phonemize("en-us", "I was still… Anna came.")
     assert "stˈɪl ˈænə" in "".join(sentences[0])
+
+
+def test_assamese_nukta_letters_and_bengali_ra_patched() -> None:
+    """as_rules spelled out words with ড় ঢ় য় typed as letter + nukta (the NFC
+    form), with the one-letter ড় ঢ়, or with the Bengali র; CMakeLists.txt
+    patches them all to read like the one-letter forms and ৰ.
+
+    Without the patch "বাড়ি" (house) phonemizes to the names of its letters.
+    """
+    phonemizer = EspeakPhonemizer()
+    nukta = "\u09bc"
+    pairs = [
+        # বাড়ি, house
+        ("\u09ac\u09be\u09a1" + nukta + "\u09bf", "\u09ac\u09be\u09dc\u09bf"),
+        # গাঢ়, deep
+        ("\u0997\u09be\u09a2" + nukta, "\u0997\u09be\u09dd"),
+        # মায়া, affection
+        ("\u09ae\u09be\u09af" + nukta + "\u09be", "\u09ae\u09be\u09df\u09be"),
+        # আৰু, and, typed with the Bengali র
+        ("\u0986\u09b0\u09c1", "\u0986\u09f0\u09c1"),
+    ]
+    for typed, assamese in pairs:
+        (phonemes,) = phonemizer.phonemize("as", assamese)
+        assert " " not in phonemes, assamese
+        assert phonemizer.phonemize("as", typed) == [phonemes], typed
+
+    (house,) = phonemizer.phonemize("as", pairs[0][0])
+    assert "".join(house) == "bˈar.i"
+
+
+def test_odia_wa_patched() -> None:
+    """or_rules had no rule for ୱ (U+0B71), so words with it were spelled out;
+    CMakeLists.txt reads it as ଵ (U+0B35)."""
+    phonemizer = EspeakPhonemizer()
+    # ଦ୍ୱାରା, by
+    (by_wa,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b71\u0b3e\u0b30\u0b3e")
+    (by_va,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b35\u0b3e\u0b30\u0b3e")
+    assert by_wa == by_va
+    assert "".join(by_wa) == "dwˈaɾa"
