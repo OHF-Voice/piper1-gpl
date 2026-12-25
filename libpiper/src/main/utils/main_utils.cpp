@@ -26,6 +26,9 @@ void printUsage(char *argv[]) { // NOLINT(modernize-avoid-c-arrays)
   std::cerr << "   -f  FILE  --output_file FILE  path to output WAV file ('-' "
                "for stdout)"
             << '\n';
+  std::cerr << "   --output_raw                  stream raw signed 16-bit "
+               "little-endian PCM to stdout"
+            << '\n';
   std::cerr << "   -d  DIR   --output_dir  DIR   path to output directory "
                "(default: cwd)"
             << '\n';
@@ -86,6 +89,9 @@ void parseArgsLogic(int argc, char *argv[], RunConfig &runConfig) {
         runConfig.outputType = OUTPUT_FILE;
         runConfig.outputPath = std::filesystem::path(filePath);
       }
+    } else if (arg == "--output_raw" || arg == "--output-raw") {
+      runConfig.outputType = OUTPUT_RAW;
+      runConfig.outputPath = std::nullopt;
     } else if (arg == "-d" || arg == "--output_dir" || arg == "--output-dir") {
       ensureArg(argc, argv, i);
       runConfig.outputType = OUTPUT_DIRECTORY;

@@ -33,6 +33,10 @@ void processInputStream(piper::RunConfig &runConfig, piper_synthesizer *piper,
       line = lineRoot["text"].get<std::string>();
 
       if (lineRoot.contains("output_file")) {
+        if (outputType == piper::OUTPUT_RAW) {
+          throw std::runtime_error(
+              "JSON output_file is incompatible with raw stdout");
+        }
         // Override output WAV file path
         outputType = piper::OUTPUT_FILE;
         maybeOutputPath =
@@ -97,6 +101,8 @@ void processInputStream(piper::RunConfig &runConfig, piper_synthesizer *piper,
     } else if (outputType == piper::OUTPUT_STDOUT) {
       // Output WAV to stdout
       textToWavFile(piper, &local_options, line.c_str(), std::cout);
+    } else if (outputType == piper::OUTPUT_RAW) {
+      textToRawStream(piper, &local_options, line.c_str(), std::cout);
     }
   } // for each line
 }
