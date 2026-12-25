@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from piper_tts import PiperVoice, SynthesisConfig
+from piper_tts import AudioChunk, PiperVoice, SynthesisConfig
 from piper_tts.config import PhonemeType
 from piper_tts.const import BOS, EOS, PAD
 from piper_tts.phonemize_espeak import EspeakPhonemizer
@@ -238,6 +238,27 @@ def test_synthesize() -> None:
 
         assert len(chunk.audio_int16_bytes) == sample_rate * 2
         assert not any(chunk.audio_int16_bytes)
+
+
+def test_pcm_conversion_preserves_float_samples() -> None:
+    """Clip the scaled samples without changing the source audio."""
+    samples = np.array([-1.5, -1, -0.5, 0, 0.5, 1, 1.5], dtype=np.float32)
+    original = samples.copy()
+    samples.setflags(write=False)
+    chunk = AudioChunk(
+        sample_rate=22050,
+        sample_width=2,
+        sample_channels=1,
+        audio_float_array=samples,
+        phonemes=[],
+        phoneme_ids=[],
+    )
+
+    expected = np.array(
+        [-32767, -32767, -16383, 0, 16383, 32767, 32767], dtype=np.int16
+    )
+    assert chunk.audio_int16_bytes == expected.tobytes()
+    np.testing.assert_array_equal(chunk.audio_float_array, original)
 
 
 def test_synthesize_wav() -> None:
