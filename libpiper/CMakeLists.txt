@@ -117,6 +117,32 @@ foreach(lang as or)
     endif()
 endforeach()
 
+# espeak-ng's Bengali rules handle ড়, ঢ় and য় typed as letter + nukta (the NFC
+# form), but they then drop the vowel sign after the letter: the vowel-sign
+# rules look for a consonant before them and find the nukta, so দিয়ে came out
+# as "di" and বাড়ি as "bar.". Replace them with the one-letter forms, which
+# read the vowel. The one-letter য় at the end of a word read "jo" (হয় as
+# "hɔjo"), where letter + nukta read "j"; read it as "j" too, so text that was
+# already NFC reads the same as before apart from the restored vowels.
+set(path "${ESPEAKNG_SOURCE_DIR}/dictsource/bn_rules")
+file(READ "${path}" content)
+string(FIND "${content}" "\n${ya}${nukta}\t" patched)
+if(patched EQUAL -1)
+    set(final_ya "        ${yya} (_    jo")
+    string(FIND "${content}" "${final_ya}" final_pos)
+    if(final_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: word-final ya rule not found")
+    endif()
+    string(REPLACE "${final_ya}" "        ${yya} (_    j" content "${content}")
+    set(anchor "\n.replace\n")
+    string(FIND "${content}" "${anchor}" anchor_pos)
+    if(anchor_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: '.replace' section not found")
+    endif()
+    string(REPLACE "${anchor}" "${anchor}${ya}${nukta}\t${yya}\n${dda}${nukta}\t${rra}\n${ddha}${nukta}\t${rha}\n" content "${content}")
+    file(WRITE "${path}" "${content}")
+endif()
+
 # espeak-ng's Kyrgyz phoneme table gives five consonants an `ipa` line that
 # repeats the ASCII mnemonic (tS dZ S N X), so they come out as literal letters
 # instead of IPA. Uzbek imports ky/tS for "ch", so uz emitted `tS`; Piper's

@@ -226,3 +226,28 @@ def test_odia_wa_patched() -> None:
     (by_va,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b35\u0b3e\u0b30\u0b3e")
     assert by_wa == by_va
     assert "".join(by_wa) == "dwˈaɾa"
+
+
+def test_bengali_nukta_letters_patched() -> None:
+    """bn_rules dropped the vowel sign after ড় ঢ় য় typed as letter + nukta (the
+    NFC form) and read a word-final one-letter য় as "jo"; CMakeLists.txt reads
+    both forms alike, with the vowel and with a final "j"."""
+    phonemizer = EspeakPhonemizer()
+    nukta = "\u09bc"
+    pairs = [
+        # দিয়ে, with / having given
+        ("\u09a6\u09bf\u09af" + nukta + "\u09c7", "\u09a6\u09bf\u09df\u09c7"),
+        # বাড়ি, house
+        ("\u09ac\u09be\u09a1" + nukta + "\u09bf", "\u09ac\u09be\u09dc\u09bf"),
+        # হয়, is
+        ("\u09b9\u09af" + nukta, "\u09b9\u09df"),
+    ]
+    for typed, bengali in pairs:
+        assert phonemizer.phonemize("bn", typed) == phonemizer.phonemize(
+            "bn", bengali
+        ), typed
+
+    (with_,) = phonemizer.phonemize("bn", pairs[0][0])
+    assert "".join(with_) == "dˈie"
+    (is_,) = phonemizer.phonemize("bn", pairs[2][1])
+    assert "".join(is_) == "hˈɔj"
