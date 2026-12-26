@@ -255,6 +255,9 @@ class ChinesePhonemizer:
     def _numbers_to_words(self, text: str) -> str:
         # TODO: dates/times/ordinals
 
+        # Normalize a fullwidth decimal point before matching units.
+        text = re.sub(r"(?<=\d)．(?=\d)", ".", text)
+
         # 1) Temperatures: -7°C → 零下七度; 7.5°C → 七点五度
         def replace_temp(m: re.Match) -> str:
             sign = m.group("sign")
