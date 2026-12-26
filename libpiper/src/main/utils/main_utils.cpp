@@ -31,14 +31,15 @@ void printUsage(char *argv[]) { // NOLINT(modernize-avoid-c-arrays)
             << '\n';
   std::cerr << "   -s  NUM   --speaker     NUM   id of speaker (default: 0)"
             << '\n';
-  std::cerr
-      << "   --noise_scale           NUM   generator noise (default: 0.667)"
-      << '\n';
-  std::cerr << "   --length_scale          NUM   phoneme length (default: 1.0)"
+  std::cerr << "   --noise_scale           NUM   generator noise (default: "
+               "from voice)"
             << '\n';
   std::cerr
-      << "   --noise_w               NUM   phoneme width noise (default: 0.8)"
+      << "   --length_scale          NUM   phoneme length (default: from voice)"
       << '\n';
+  std::cerr << "   --noise_w               NUM   phoneme width noise (default: "
+               "from voice)"
+            << '\n';
   std::cerr
       << "   --espeak_data           DIR   path to espeak-ng data directory"
       << '\n';
