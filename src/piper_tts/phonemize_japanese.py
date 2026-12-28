@@ -301,7 +301,7 @@ def _split_sentences(text: str) -> List[str]:
 
 def _is_decimal_point(text: str, match: "re.Match[str]") -> bool:
     """True for the '.' in "1.5", which is not a sentence boundary."""
-    if match.group(0) != ".":
+    if match.group(0) not in (".", "．"):
         # Anything longer includes 。/！/？ or trailing space: a real boundary.
         return False
 
