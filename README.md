@@ -20,6 +20,10 @@ pip install piper-tts
 * 🏋️ [Training new voices][training]
 * 🛠️ [Building manually][building]
 
+## Telemetry
+
+Speech is synthesized on your machine, but Piper runs voices with [onnxruntime][], and its official packages report usage to Microsoft by default since version 1.29. To turn this off, set `ORT_DISABLE_TELEMETRY=1` in the environment before starting Piper, or before importing `piper_tts` in Python. See onnxruntime's [privacy page][onnxruntime-privacy] for what is collected.
+
 ---
 
 ## Looking for Maintainers
@@ -71,3 +75,5 @@ Bindings to use Piper in programming languages other than Python and C/C++:
 [samples]: https://rhasspy.github.io/piper-samples
 [demo]: https://rhasspy.github.io/piper-samples/demo.html
 [libpiper]: https://github.com/OHF-Voice/piper1-gpl/tree/main/libpiper
+[onnxruntime]: https://onnxruntime.ai/
+[onnxruntime-privacy]: https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md

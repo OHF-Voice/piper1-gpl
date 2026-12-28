@@ -54,6 +54,8 @@ Some other useful command-line options:
 * `--no-normalize` - disable automatic volume normalization
 * `--extra-models-dir` - directory for extra models that some voices download, like the g2pW model of Chinese voices (default: current directory)
 
+To stop onnxruntime from reporting usage to Microsoft, set `ORT_DISABLE_TELEMETRY=1` in the environment ([details](../README.md#telemetry)).
+
 ### Writing one WAV file per line
 
 Put one utterance on each line of a UTF-8 text file, then use `--output-dir`
