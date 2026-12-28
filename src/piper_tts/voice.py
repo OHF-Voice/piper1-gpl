@@ -132,9 +132,10 @@ class AudioChunk:
         :return: Audio data as int16 numpy array.
         """
         if self._audio_int16_array is None:
-            self._audio_int16_array = np.clip(
-                self.audio_float_array * _MAX_WAV_VALUE, -_MAX_WAV_VALUE, _MAX_WAV_VALUE
-            ).astype(np.int16)
+            # Reuse the scaled buffer, not the caller's float samples.
+            scaled = np.asarray(self.audio_float_array * _MAX_WAV_VALUE)
+            np.clip(scaled, -_MAX_WAV_VALUE, _MAX_WAV_VALUE, out=scaled)
+            self._audio_int16_array = scaled.astype(np.int16)
 
         return self._audio_int16_array
 
@@ -497,7 +498,7 @@ class PiperVoice:
             if syn_config.volume != 1.0:
                 audio = audio * syn_config.volume
 
-            audio = np.clip(audio, -1.0, 1.0).astype(np.float32)
+            audio = np.clip(audio, -1.0, 1.0).astype(np.float32, copy=False)
 
             phoneme_alignments: Optional[list[PhonemeAlignment]] = None
             if (phoneme_id_samples is not None) and (

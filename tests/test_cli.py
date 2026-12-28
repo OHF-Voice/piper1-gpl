@@ -17,6 +17,33 @@ from piper_tts.__main__ import main
 _TESTS_DIR = Path(__file__).parent
 
 
+@pytest.mark.parametrize(
+    "output_args",
+    [["-f", "line.wav"], ["-d", ".", "--output-dir-naming", "text"]],
+)
+def test_output_does_not_overwrite_input(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    output_args: list[str],
+) -> None:
+    """Protect even an input file that has not been read yet."""
+    monkeypatch.chdir(tmp_path)
+    Path("first.txt").write_text("line", encoding="utf-8")
+    second = tmp_path / "line.wav"
+    second.write_text("original text", encoding="utf-8")
+    argv = ["piper", "-m", str(_TESTS_DIR / "test_voice.onnx")]
+    argv += ["-i", "first.txt", "-i", str(second), *output_args]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    assert exit_info.value.code == 2
+    assert str(second) in capsys.readouterr().err
+    assert second.read_bytes() == b"original text"
+
+
 @pytest.mark.parametrize("config_flag", ["-c", "--config"])
 @pytest.mark.parametrize("adjacent_config", [False, True])
 def test_custom_config(
@@ -153,3 +180,27 @@ def test_extra_models_dir(
     assert [voice.download_dir for voice in voices] == [
         tmp_path / (extra_models_dir or "")
     ]
+
+
+@pytest.mark.parametrize("text", ["Hello", "--version", "a -- b"])
+def test_text_after_option_separator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    """The option separator is not part of the text to synthesize."""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "piper",
+            "-m",
+            str(_TESTS_DIR / "test_voice.onnx"),
+            "--output-dir",
+            str(tmp_path),
+            "--output-dir-naming",
+            "text",
+            "--",
+            text,
+        ],
+    )
+    main()
+    assert [path.name for path in tmp_path.glob("*.wav")] == [f"{text}.wav"]

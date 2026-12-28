@@ -142,6 +142,20 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
     assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
 
 
+def test_uzbek_n_before_gh_patched() -> None:
+    """uz_rules read "ng" as ŋ before the letter gʻ; CMakeLists.txt adds "ngʻ".
+
+    Without the patch "qoʻngʻiroq" phonemizes to q o ŋ ʔ ... and the gʻ (ʁ)
+    is lost. The digraph "ng" on its own must still give ŋ.
+    """
+    phonemizer = EspeakPhonemizer()
+    (bell,) = phonemizer.phonemize("uz", "qo'ng'iroq")
+    assert "".join(bell) == "qonʁˈyɾɑq"
+
+    (sea,) = phonemizer.phonemize("uz", "tong dengiz")
+    assert "ŋ" in sea and "ʔ" not in sea
+
+
 def test_get_phonemes_does_not_leak_clauses() -> None:
     """Each clause tuple is referenced only by the returned list.
 
@@ -187,3 +201,67 @@ def test_words_stay_apart_after_an_ellipsis() -> None:
     """
     sentences = EspeakPhonemizer().phonemize("en-us", "I was still… Anna came.")
     assert "stˈɪl ˈænə" in "".join(sentences[0])
+
+
+def test_assamese_nukta_letters_and_bengali_ra_patched() -> None:
+    """as_rules spelled out words with ড় ঢ় য় typed as letter + nukta (the NFC
+    form), with the one-letter ড় ঢ়, or with the Bengali র; CMakeLists.txt
+    patches them all to read like the one-letter forms and ৰ.
+
+    Without the patch "বাড়ি" (house) phonemizes to the names of its letters.
+    """
+    phonemizer = EspeakPhonemizer()
+    nukta = "\u09bc"
+    pairs = [
+        # বাড়ি, house
+        ("\u09ac\u09be\u09a1" + nukta + "\u09bf", "\u09ac\u09be\u09dc\u09bf"),
+        # গাঢ়, deep
+        ("\u0997\u09be\u09a2" + nukta, "\u0997\u09be\u09dd"),
+        # মায়া, affection
+        ("\u09ae\u09be\u09af" + nukta + "\u09be", "\u09ae\u09be\u09df\u09be"),
+        # আৰু, and, typed with the Bengali র
+        ("\u0986\u09b0\u09c1", "\u0986\u09f0\u09c1"),
+    ]
+    for typed, assamese in pairs:
+        (phonemes,) = phonemizer.phonemize("as", assamese)
+        assert " " not in phonemes, assamese
+        assert phonemizer.phonemize("as", typed) == [phonemes], typed
+
+    (house,) = phonemizer.phonemize("as", pairs[0][0])
+    assert "".join(house) == "bˈar.i"
+
+
+def test_odia_wa_patched() -> None:
+    """or_rules had no rule for ୱ (U+0B71), so words with it were spelled out;
+    CMakeLists.txt reads it as ଵ (U+0B35)."""
+    phonemizer = EspeakPhonemizer()
+    # ଦ୍ୱାରା, by
+    (by_wa,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b71\u0b3e\u0b30\u0b3e")
+    (by_va,) = phonemizer.phonemize("or", "\u0b26\u0b4d\u0b35\u0b3e\u0b30\u0b3e")
+    assert by_wa == by_va
+    assert "".join(by_wa) == "dwˈaɾa"
+
+
+def test_bengali_nukta_letters_patched() -> None:
+    """bn_rules dropped the vowel sign after ড় ঢ় য় typed as letter + nukta (the
+    NFC form) and read a word-final one-letter য় as "jo"; CMakeLists.txt reads
+    both forms alike, with the vowel and with a final "j"."""
+    phonemizer = EspeakPhonemizer()
+    nukta = "\u09bc"
+    pairs = [
+        # দিয়ে, with / having given
+        ("\u09a6\u09bf\u09af" + nukta + "\u09c7", "\u09a6\u09bf\u09df\u09c7"),
+        # বাড়ি, house
+        ("\u09ac\u09be\u09a1" + nukta + "\u09bf", "\u09ac\u09be\u09dc\u09bf"),
+        # হয়, is
+        ("\u09b9\u09af" + nukta, "\u09b9\u09df"),
+    ]
+    for typed, bengali in pairs:
+        assert phonemizer.phonemize("bn", typed) == phonemizer.phonemize(
+            "bn", bengali
+        ), typed
+
+    (with_,) = phonemizer.phonemize("bn", pairs[0][0])
+    assert "".join(with_) == "dˈie"
+    (is_,) = phonemizer.phonemize("bn", pairs[2][1])
+    assert "".join(is_) == "hˈɔj"

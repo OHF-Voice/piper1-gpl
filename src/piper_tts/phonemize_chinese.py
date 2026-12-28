@@ -235,7 +235,8 @@ class ChinesePhonemizer:
             sentence_phonemes = []
             for syl, syl_char in zip(sylls, sentence):
                 if syl is None:
-                    # Punctuation
+                    # Punctuation or a Latin letter (only lowercase has ids)
+                    syl_char = syl_char.lower()
                     if syl_char in PHONEME_TO_ID:
                         sentence_phonemes.append(syl_char)
 
@@ -262,6 +263,8 @@ class ChinesePhonemizer:
     def _numbers_to_words(self, text: str) -> str:
         # TODO: dates/times/ordinals
 
+        # Normalize a fullwidth decimal point before matching units.
+        text = re.sub(r"(?<=\d)．(?=\d)", ".", text)
         text = GROUPED_NUMBER_PATTERN.sub(lambda m: m.group(0).replace(",", ""), text)
         text = HYPHEN_PATTERN.sub("—", text)
 
@@ -279,6 +282,7 @@ class ChinesePhonemizer:
             return f"{num_words}度"
 
         text = TEMP_PATTERN.sub(replace_temp, text)
+        text = re.sub(r"(?<!\d)−(?=\d)", "-", text)
 
         # 2) Percentages: 77% → 百分之七十七
         def replace_percent(m: re.Match) -> str:

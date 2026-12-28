@@ -74,7 +74,7 @@ def main() -> None:
         speaker_id = utt.get("speaker_id")
 
         if (speaker_id is None) and (config.num_speakers > 1):
-            speaker_id = 0
+            speaker_id = config.default_speaker_id
 
         # Text -> phonemes (grouped by sentence)
         if config.phoneme_type == PhonemeType.TEXT:

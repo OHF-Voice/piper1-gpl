@@ -151,6 +151,9 @@ def main() -> None:
         # Input text from args or stdin
         texts: Iterable[str]
         if unknown_args:
+            # parse_known_args leaves the option separator in the text.
+            if unknown_args[0] == "--":
+                unknown_args = unknown_args[1:]
             texts = [" ".join(unknown_args)]
         else:
             texts = sys.stdin
@@ -197,6 +200,15 @@ def main() -> None:
 
     wav_file: wave.Wave_write
 
+    def open_output_wav(path: Path) -> "wave.Wave_write":
+        # Input files are read lazily, so opening one for writing loses its text.
+        if args.input_file and path.exists():
+            for input_path in args.input_file:
+                if path.samefile(input_path):
+                    parser.error(f"Refusing to overwrite input file: {input_path}")
+
+        return wave.open(str(path), "wb")
+
     def audio_chunks() -> Iterable[AudioChunk]:
         # Sentences of every line, so that silence also goes between lines
         sentence_chunks = (
@@ -238,7 +250,7 @@ def main() -> None:
                 last_timestamp = max(time.monotonic_ns(), last_timestamp + 1)
                 wav_path = output_dir / f"{last_timestamp}.wav"
 
-            wav_file = wave.open(str(wav_path), "wb")
+            wav_file = open_output_wav(wav_path)
             with wav_file:
                 voice.synthesize_wav(line, wav_file, syn_config)
 
@@ -266,7 +278,7 @@ def main() -> None:
                 )
                 args.output_file = "output.wav"
 
-            wav_file = wave.open(args.output_file, "wb")
+            wav_file = open_output_wav(Path(args.output_file))
             with wav_file:
                 lines_to_wav()
 

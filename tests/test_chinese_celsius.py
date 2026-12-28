@@ -60,3 +60,14 @@ def test_thousands_separators_keep_the_number_whole() -> None:
     assert phonemizer._numbers_to_words("2024,2025") == phonemizer._numbers_to_words(
         "2024"
     ) + "," + phonemizer._numbers_to_words("2025")
+
+
+def test_fullwidth_decimal_point_in_numbers() -> None:
+    from unicode_rbnf import RbnfEngine
+
+    phonemizer = ChinesePhonemizer.__new__(ChinesePhonemizer)
+    phonemizer.number_engine = RbnfEngine.for_language("zh")
+
+    assert phonemizer._numbers_to_words("气温是-7．5℃。") == "气温是零下七点五度。"
+    assert phonemizer._numbers_to_words("增长12．5％") == "增长百分之十二点五"
+    assert phonemizer._numbers_to_words("第3．结束") == "第三．结束"

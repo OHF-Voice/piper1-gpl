@@ -69,6 +69,23 @@ foreach(mnemonic tS dZ S N X)
 endforeach()
 file(WRITE "${path}" "${content}")
 
+# espeak-ng's Uzbek rules match the digraph "ng" (ŋ) before the letter gʻ, so in
+# n + gʻ (qoʻngʻiroq, qorongʻu) the gʻ is lost: the ʻ left over is read as a
+# glottal stop, giving qoŋʔyɾɑq. A longer rule for "ngʻ" reads n + ʁ. Not
+# upstream yet.
+set(path "${ESPEAKNG_SOURCE_DIR}/dictsource/uz_rules")
+file(READ "${path}" content)
+string(FIND "${content}" "\n    ngʻ" patched)
+if(patched EQUAL -1)
+    set(anchor "\n    ng   N\n")
+    string(FIND "${content}" "${anchor}" anchor_pos)
+    if(anchor_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: 'ng   N' rule not found")
+    endif()
+    string(REPLACE "${anchor}" "\n    ng   N\n    ngʻ  nQ\"\n" content "${content}")
+    file(WRITE "${path}" "${content}")
+endif()
+
 # On Windows, espeak-ng lists voice files with FindFirstFileA, which reads a
 # path in the ANSI code page, but opens them with fopen and stat, which read it
 # in the code page of the C locale (UTF-8 once espeak_ng_Initialize has set it).
@@ -108,6 +125,87 @@ if(patched EQUAL -1)
     replace_in_content(
         "#undef UNICODE // we need FindFirstFileA() which takes an 8-bit c-string"
         "// Piper patch: list with the wide functions, see piper_crt_code_page()")
+    file(WRITE "${path}" "${content}")
+endif()
+
+# espeak-ng's Assamese rules spell out, letter by letter, any word that has
+# - ড় or ঢ়: their rules are filed under two-letter group names (ড or ঢ plus
+#   the nukta U+09BC), which never match. File them under the one-letter
+#   forms U+09DC and U+09DD instead.
+# - ড়, ঢ় or য় typed as letter + nukta. That is the NFC form, because the
+#   one-letter forms are composition exclusions, so it is what most text has.
+#   Replace it with the one-letter form.
+# - the Bengali র (U+09B0) where Assamese writes ৰ (U+09F0). Read it as ৰ.
+# Odia ୱ (U+0B71, wa) has no rule at all, so words with it are spelled out
+# too; read it as ଵ (U+0B35), which has one. The letters are built from their
+# UTF-8 bytes because an editor that normalizes text would silently change
+# them. Not upstream yet.
+string(ASCII 224 166 161 dda)          # U+09A1
+string(ASCII 224 166 162 ddha)         # U+09A2
+string(ASCII 224 166 175 ya)           # U+09AF
+string(ASCII 224 166 176 bengali_ra)   # U+09B0
+string(ASCII 224 166 188 nukta)        # U+09BC
+string(ASCII 224 167 156 rra)          # U+09DC
+string(ASCII 224 167 157 rha)          # U+09DD
+string(ASCII 224 167 159 yya)          # U+09DF
+string(ASCII 224 167 176 assamese_ra)  # U+09F0
+string(ASCII 224 172 181 odia_va)      # U+0B35
+string(ASCII 224 173 177 odia_wa)      # U+0B71
+foreach(lang as or)
+    set(path "${ESPEAKNG_SOURCE_DIR}/dictsource/${lang}_rules")
+    file(READ "${path}" content)
+    if(lang STREQUAL "as")
+        set(marker "\n${bengali_ra}\t")
+        set(replacements "${ya}${nukta}\t${yya}\n${dda}${nukta}\t${rra}\n${ddha}${nukta}\t${rha}\n${bengali_ra}\t${assamese_ra}\n")
+    else()
+        set(marker "\n${odia_wa}\t")
+        set(replacements "${odia_wa}\t${odia_va}\n")
+    endif()
+    string(FIND "${content}" "${marker}" patched)
+    if(patched EQUAL -1)
+        if(lang STREQUAL "as")
+            foreach(letter "${dda}" "${ddha}")
+                string(FIND "${content}" "\n.group ${letter}${nukta}\n" group_pos)
+                if(group_pos EQUAL -1)
+                    message(FATAL_ERROR "${path}: group for letter + nukta not found")
+                endif()
+            endforeach()
+            string(REPLACE "${dda}${nukta}" "${rra}" content "${content}")
+            string(REPLACE "${ddha}${nukta}" "${rha}" content "${content}")
+        endif()
+        set(anchor "\n.replace\n")
+        string(FIND "${content}" "${anchor}" anchor_pos)
+        if(anchor_pos EQUAL -1)
+            message(FATAL_ERROR "${path}: '.replace' section not found")
+        endif()
+        string(REPLACE "${anchor}" "${anchor}${replacements}" content "${content}")
+        file(WRITE "${path}" "${content}")
+    endif()
+endforeach()
+
+# espeak-ng's Bengali rules handle ড়, ঢ় and য় typed as letter + nukta (the NFC
+# form), but they then drop the vowel sign after the letter: the vowel-sign
+# rules look for a consonant before them and find the nukta, so দিয়ে came out
+# as "di" and বাড়ি as "bar.". Replace them with the one-letter forms, which
+# read the vowel. The one-letter য় at the end of a word read "jo" (হয় as
+# "hɔjo"), where letter + nukta read "j"; read it as "j" too, so text that was
+# already NFC reads the same as before apart from the restored vowels.
+set(path "${ESPEAKNG_SOURCE_DIR}/dictsource/bn_rules")
+file(READ "${path}" content)
+string(FIND "${content}" "\n${ya}${nukta}\t" patched)
+if(patched EQUAL -1)
+    set(final_ya "        ${yya} (_    jo")
+    string(FIND "${content}" "${final_ya}" final_pos)
+    if(final_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: word-final ya rule not found")
+    endif()
+    string(REPLACE "${final_ya}" "        ${yya} (_    j" content "${content}")
+    set(anchor "\n.replace\n")
+    string(FIND "${content}" "${anchor}" anchor_pos)
+    if(anchor_pos EQUAL -1)
+        message(FATAL_ERROR "${path}: '.replace' section not found")
+    endif()
+    string(REPLACE "${anchor}" "${anchor}${ya}${nukta}\t${yya}\n${dda}${nukta}\t${rra}\n${ddha}${nukta}\t${rha}\n" content "${content}")
     file(WRITE "${path}" "${content}")
 endif()
 ]=])
