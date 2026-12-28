@@ -228,7 +228,8 @@ class ChinesePhonemizer:
             sentence_phonemes = []
             for syl, syl_char in zip(sylls, sentence):
                 if syl is None:
-                    # Punctuation
+                    # Punctuation or a Latin letter (only lowercase has ids)
+                    syl_char = syl_char.lower()
                     if syl_char in PHONEME_TO_ID:
                         sentence_phonemes.append(syl_char)
 

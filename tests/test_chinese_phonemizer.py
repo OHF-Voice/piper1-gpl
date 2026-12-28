@@ -211,6 +211,12 @@ def test_numbers_to_words(
     assert phonemizer.phonemize(number_text) == phonemizer.phonemize(word_text)
 
 
+def test_uppercase_letters(phonemizer: ChinesePhonemizer) -> None:
+    """Phoneme ids only exist for lowercase letters, so capitals are lowercased."""
+    assert phonemizer.phonemize("Let us pass on.") == [list("let us pass on.")]
+    assert phonemizer.phonemize("密码是ABC。") == phonemizer.phonemize("密码是abc。")
+
+
 def test_works_without_torch() -> None:
     """Chinese phonemization must not need torch.
 
