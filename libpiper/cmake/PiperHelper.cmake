@@ -1,12 +1,15 @@
-function(download_piper_model)
-    set(options)
-    set(oneValueArgs VOICE OUTPUT_DIR)
-    set(multiValueArgs)
+cmake_minimum_required(VERSION 3.26)
 
-    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
-
+##!
+# PiperHelper_DownloadModel(VOICE <voice-name> OUTPUT_DIR <var-out>)
+#
+function(PiperHelper_DownloadModel)
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "VOICE;OUTPUT_DIR" "")
+    if (ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "${CMAKE_CURRENT_FUNCTION}: Unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif ()
     if(NOT ARG_VOICE OR NOT ARG_OUTPUT_DIR)
-        message(FATAL_ERROR "download_piper_model requires VOICE and OUTPUT_DIR arguments.")
+        message(FATAL_ERROR "${CMAKE_CURRENT_FUNCTION}: requires VOICE and OUTPUT_DIR arguments.")
     endif()
 
     string(REPLACE "/" "-" VOICE_DIR_NAME ${ARG_VOICE})
@@ -47,10 +50,14 @@ function(download_piper_model)
     set(${ARG_OUTPUT_DIR} ${MODEL_DIR} PARENT_SCOPE)
 endfunction()
 
-function(download_g2pw_data)
-    set(options)
-    set(oneValueArgs OUTPUT_DIR)
-    cmake_parse_arguments(ARG "" "${oneValueArgs}" "" ${ARGN})
+##!
+# PiperHelper_DownloadG2pwData(OUTPUT_DIR <directory>)
+#
+function(PiperHelper_DownloadG2pwData)
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUTPUT_DIR" "")
+    if (ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "${CMAKE_CURRENT_FUNCTION}: Unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif ()
 
     set(G2PW_DIR "${CMAKE_BINARY_DIR}/g2pw")
     file(MAKE_DIRECTORY ${G2PW_DIR})
@@ -192,4 +199,69 @@ function(download_g2pw_data)
     endforeach()
 
     set(${ARG_OUTPUT_DIR} ${G2PW_DIR} PARENT_SCOPE)
+endfunction()
+
+##!
+# PiperHelp_AddForCoverage(<target>)
+# Adds compiler and linker options to the given target,
+#
+function (PiperHelper_AddForCoverage _target)
+    if (NOT TARGET ${_target})
+        message(NOTICE "${CMAKE_CURRENT_FUNCTION}: Trying to add a non-existing target: ${_target}")
+    endif()
+    # Skip when build is not a coverage type.
+    if (CMAKE_BUILD_TYPE STREQUAL "Coverage")
+        # Get the type of the target.
+        get_target_property(_type "${_target}" TYPE)
+        # When the GNU compiler is involved.
+        if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            message(STATUS "Target '${_target}' added for coverage.")
+            # No optimization when compiling for coverage.
+            target_compile_options("${_target}" BEFORE PRIVATE -g -O0 -coverage -fprofile-arcs -ftest-coverage)
+            # Only add linking options for target types that are linked.
+            if (_type STREQUAL "EXECUTABLE" OR _type STREQUAL "SHARED_LIBRARY")
+                target_link_options("${_target}" BEFORE PRIVATE -coverage)
+                # Probably superfluous since it is probably linked already using the option.
+                target_link_libraries("${_target}" gcov)
+            endif ()
+        endif ()
+    endif ()
+endfunction()
+
+##!
+# Download url to path unless it is already there. Fails on an HTTP error
+# instead of saving the error page, and checks sha256 (when not empty) for a
+# fresh download and for one left from an earlier configure.
+#
+function(PiperHelper_download url path sha256)
+    if(EXISTS "${path}")
+        if(NOT sha256)
+            return()
+        endif()
+
+        file(SHA256 "${path}" existing_sha256)
+        string(TOLOWER "${sha256}" expected_sha256)
+        if(existing_sha256 STREQUAL expected_sha256)
+            return()
+        endif()
+
+        message(STATUS "${path} does not match its SHA256; downloading it again")
+        file(REMOVE "${path}")
+    endif()
+
+    set(hash_args "")
+    if(sha256)
+        set(hash_args EXPECTED_HASH "SHA256=${sha256}")
+    endif()
+
+    message(STATUS "Downloading ${url}")
+    file(DOWNLOAD "${url}" "${path}.part" STATUS download_status TLS_VERIFY ON ${hash_args})
+    list(GET download_status 0 download_code)
+    if(NOT download_code EQUAL 0)
+        list(GET download_status 1 download_message)
+        file(REMOVE "${path}.part")
+        message(FATAL_ERROR "Failed to download ${url}: ${download_message}")
+    endif()
+
+    file(RENAME "${path}.part" "${path}")
 endfunction()
