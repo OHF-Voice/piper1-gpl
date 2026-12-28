@@ -195,6 +195,7 @@ class VitsDataModule(L.LightningDataModule):
             phoneme_id_map=phoneme_id_map,
             phoneme_type=self.phoneme_type,
             piper_version="1.5.0",
+            hop_length=self.hop_length,
             vowel_clusters=self.vowel_clusters,
         )
 
