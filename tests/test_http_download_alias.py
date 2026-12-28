@@ -26,6 +26,7 @@ class DownloadResponse(io.BytesIO):
         self.headers = {"Content-Length": str(len(data))}
 
 
+@pytest.mark.parametrize("destination", [".", "downloads"])
 @pytest.mark.parametrize(
     ("requested", "canonical"),
     [
@@ -35,7 +36,7 @@ class DownloadResponse(io.BytesIO):
     ],
 )
 def test_download_response_selects_the_downloaded_voice(
-    tmp_path: Path, requested: str, canonical: str
+    tmp_path: Path, requested: str, canonical: str, destination: str
 ) -> None:
     """Using the returned name must not silently synthesize the default voice."""
     config_data = json.loads(
@@ -44,6 +45,9 @@ def test_download_response_selects_the_downloaded_voice(
     config = PiperConfig.from_dict(config_data)
     model = tmp_path / "en_US-default-medium.onnx"
     model.touch()
+    download_dir = tmp_path / destination
+    download_dir.mkdir(exist_ok=True)
+    Path(f"{model}.json").write_text(json.dumps(config_data), encoding="utf-8")
     default_voice = Mock(spec=PiperVoice, config=config)
     downloaded_voice = Mock(spec=PiperVoice, config=config)
     for voice, sample in ((default_voice, 0.25), (downloaded_voice, 0.5)):
@@ -82,7 +86,7 @@ def test_download_response_selects_the_downloaded_voice(
                 "--data-dir",
                 str(tmp_path),
                 "--download-dir",
-                str(tmp_path),
+                str(download_dir),
             ],
         ),
         patch.object(http_server.PiperVoice, "load", side_effect=load_voice),
@@ -95,6 +99,7 @@ def test_download_response_selects_the_downloaded_voice(
         download = client.post("/download", json={"voice": requested})
         assert download.status_code == 200
         returned_name = download.get_data(as_text=True)
+        voices = client.get("/voices").get_json()
         audio = client.post(
             "/synthesize", json={"text": "Hello", "voice": returned_name}
         )
@@ -103,4 +108,5 @@ def test_download_response_selects_the_downloaded_voice(
     with wave.open(io.BytesIO(audio.data), "rb") as wav:
         assert wav.readframes(1) == np.array([16383], dtype=np.int16).tobytes()
     assert returned_name == canonical
-    assert (tmp_path / f"{returned_name}.onnx").is_file()
+    assert (download_dir / f"{returned_name}.onnx").is_file()
+    assert returned_name in voices
