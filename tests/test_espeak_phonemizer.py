@@ -142,6 +142,20 @@ def test_kyrgyz_ipa_placeholders_patched() -> None:
     assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
 
 
+def test_uzbek_n_before_gh_patched() -> None:
+    """uz_rules read "ng" as ŋ before the letter gʻ; CMakeLists.txt adds "ngʻ".
+
+    Without the patch "qoʻngʻiroq" phonemizes to q o ŋ ʔ ... and the gʻ (ʁ)
+    is lost. The digraph "ng" on its own must still give ŋ.
+    """
+    phonemizer = EspeakPhonemizer()
+    (bell,) = phonemizer.phonemize("uz", "qo'ng'iroq")
+    assert "".join(bell) == "qonʁˈyɾɑq"
+
+    (sea,) = phonemizer.phonemize("uz", "tong dengiz")
+    assert "ŋ" in sea and "ʔ" not in sea
+
+
 def test_get_phonemes_does_not_leak_clauses() -> None:
     """Each clause tuple is referenced only by the returned list.
 
