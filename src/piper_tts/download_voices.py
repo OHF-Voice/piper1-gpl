@@ -1,6 +1,7 @@
 """Command-line utility for downloading Piper voices."""
 
 import argparse
+import hashlib
 import json
 import logging
 import re
@@ -183,6 +184,7 @@ def _download_voice(
                 url = URL_FORMAT.format(extension=extension, **format_args)
                 _LOGGER.debug("Downloading '%s' to '%s'", url, path)
                 _download_file(url, temp_dir / path.name)
+                _check_file(voice, temp_dir / path.name)
 
             for _, path in files_to_download:
                 (temp_dir / path.name).replace(path)
@@ -212,6 +214,23 @@ def _download_file(url: str, path: Path) -> None:
                 f"Downloaded {num_bytes} of {content_length} byte(s) from '{url}'",
                 None,  # type: ignore[arg-type]
             )
+
+
+def _check_file(voice: str, path: Path) -> None:
+    """Fail if a downloaded file does not match its MD5 digest in voices.json."""
+    voice_files = get_voices().get(voice, {}).get("files", {})
+    for voice_file, file_info in voice_files.items():
+        if voice_file.rsplit("/", maxsplit=1)[-1] != path.name:
+            continue
+
+        # Detects damaged downloads, not tampering
+        file_hash = hashlib.md5(usedforsecurity=False)
+        with open(path, "rb") as downloaded_file:
+            while chunk := downloaded_file.read(1024 * 1024):
+                file_hash.update(chunk)
+
+        if file_hash.hexdigest() != file_info["md5_digest"]:
+            raise OSError(f"Downloaded file does not match voices.json: '{path.name}'")
 
 
 def _needs_download(path: Path) -> bool:
