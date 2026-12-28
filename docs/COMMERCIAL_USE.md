@@ -40,15 +40,17 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 ## Voices fine-tuned from rdh
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
-recordings. Apart from `ar_JO-clartts-medium`,
+recordings. Apart from `ar_JO-clartts-medium`, `as_IN-rasa_male-medium`,
 `en_GB-northern_english_male-medium`, `en_US-sam-medium`,
-`eu_ES-antton-medium` and `pt_BR-edresson-medium`, these voices' own datasets
-are CC0 or public domain as well, so nothing in the chain asks anything of you.
+`eu_ES-antton-medium`, `or_IN-rasa_male-medium` and `pt_BR-edresson-medium`,
+these voices' own datasets are CC0 or public domain as well, so nothing in the
+chain asks anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
 | `nl_BE-rdh-medium` (the base itself) | CC0 |
 | `ar_JO-clartts-medium` | CC BY 4.0 |
+| `as_IN-rasa_male-medium` | CC BY 4.0. Needs Piper 1.9.3 or higher |
 | `bg_BG-dimitar-medium` | CC0 |
 | `de_DE-thorsten-medium` | CC0 |
 | `de_DE-thorsten_emotional-medium` | CC0. 8 emotions as speakers, fine-tuned from `de_DE-thorsten-medium` |
@@ -69,6 +71,7 @@ are CC0 or public domain as well, so nothing in the chain asks anything of you.
 | `nl_NL-pim-medium` | CC0 |
 | `nl_NL-ronnie-medium` | CC0 |
 | `no_NO-talesyntese-medium` | CC0 |
+| `or_IN-rasa_male-medium` | CC BY 4.0. Needs Piper 1.9.3 or higher |
 | `pl_PL-darkman-medium` | CC0 |
 | `pl_PL-mc_speech-medium` | CC0 |
 | `pt_BR-cadu-medium` | CC0 |
@@ -92,6 +95,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | ----- | --------------- | ----- |
 | `en_US-hifi_tts_92-medium` (the base itself) | CC BY 4.0 | |
 | `af_ZA-google-medium` | CC BY-SA 4.0 | 9 speakers |
+| `as_IN-rasa_female-medium` | CC BY 4.0 | Needs Piper 1.9.3 or higher |
 | `bn_BD-google-medium` | CC BY-SA 4.0, plus the [CMU Indic license][cmu] for speaker `rm` | 16 speakers. The CMU license asks you to keep its copyright notice, which is in the `MODEL_CARD` |
 | `ca_ES-upc_ona-medium` | CC BY-SA 3.0 ES | `ca_ES-upc_ona-x_low` is trained from scratch |
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
@@ -120,6 +124,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `mr_IN-google-medium` | CC BY-SA 4.0 | 9 speakers |
 | `ne_NP-google-medium` | CC BY-SA 4.0 | 18 speakers; `ne_NP-google-x_low` is trained from scratch |
 | `nl_BE-nathalie-medium` | CC0 | |
+| `or_IN-rasa_female-medium` | CC BY 4.0 | Needs Piper 1.9.3 or higher |
 | `pl_PL-gosia-medium` | CC0 | |
 | `pt_BR-faber-medium` | CC0 | |
 | `pt_PT-tugão-medium` | CC0 | |

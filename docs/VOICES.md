@@ -8,6 +8,7 @@ Supported languages:
 
 * Afrikaans, South Africa (Afrikaans, af_ZA)
 * <span dir="rtl">العربية</span>, Jordan (Arabic, ar_JO)
+* অসমীয়া, India (Assamese, as_IN)
 * български, Bulgaria (Bulgarian, bg_BG)
 * বাংলা, Bangladesh (Bengali, bn_BD)
 * Català, Spain (Catalan, ca_ES)
@@ -49,6 +50,7 @@ Supported languages:
 * Nederlands, Belgium (Dutch, nl_BE)
 * Nederlands, Netherlands (Dutch, nl_NL)
 * Norsk, Norway (Norwegian, no_NO)
+* ଓଡ଼ିଆ, India (Odia, or_IN)
 * Polski, Poland (Polish, pl_PL)
 * Português, Brazil (Portuguese, pt_BR)
 * Português, Portugal (Portuguese, pt_PT)
