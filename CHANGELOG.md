@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.9.3
+
+- Read Assamese, Bengali and Odia words that espeak-ng spelled out or misread
+    - Assamese words with ড় or ঢ় were spelled out letter by letter, because espeak-ng filed their rules under two-letter forms that never match; so were Assamese words typed with ড় ঢ় য় as letter + nukta (the NFC form) or with the Bengali র instead of ৰ
+    - Odia words with ୱ were spelled out, because espeak-ng had no rule for it
+    - In Bengali, ড় ঢ় য় typed as letter + nukta dropped the vowel sign after them (দিয়ে read "di"); they now read like the one-letter forms
+    - Only the `as`, `or` and `bn` espeak-ng dictionaries change; voices for those languages read these words differently, and text without them is unchanged
+
+- Read Uzbek n + gʻ as n + ʁ instead of ŋ and a glottal stop
+    - In words such as qoʻngʻiroq (bell) and qorongʻi (dark), espeak-ng's `ng` rule took the g, and the gʻ was lost; `ng` on its own is unchanged
+    - Only the `uz` espeak-ng dictionary changes
+
+- Read more Chinese numbers and letters
+    - A hyphen between numbers is a range, not a minus sign: 3-5天 is now read 三—五天 (with a short pause) instead of 三负五天, and 1,400,000 is one number
+    - A fullwidth decimal point (７．５℃, 12．5％) and a typographic minus (−7) are read like `.` and `-`
+    - Uppercase Latin letters are kept (as lowercase) instead of dropped
+
+- Keep a Japanese sentence whole at a fullwidth decimal point (1．5)
+
+- Read Thai ฿ and % amounts only when they hold a number, so the period in "฿50." is kept as punctuation
+
+- Keep line breaks, tabs and non-breaking spaces between Arabic words when adding diacritics
+    - They were dropped before diacritization, which glued the neighboring words together and changed their diacritics
+
+- `piper` command line
+    - Refuse to write the WAV output over one of the `--input-file` files, which used to replace that text with audio
+    - Leave out the `--` option separator from the text to speak (`piper -m voice -- text`)
+
+- `piper.http_server`
+    - Answer malformed JSON, or a missing or empty `text`/`voice`, with HTTP 400 instead of a server error
+    - Also look for voices in `--download-dir` when it is not one of the `--data-dir` directories, so a voice downloaded there can be used
+
+- Training
+    - Fix training that hung at a random epoch with 0% GPU for voices whose phonemizer uses onnxruntime (pinyin/g2pW): leftover phonemizer sessions are now collected before the DataLoader workers start
+    - Read a `metadata.csv` saved with a UTF-8 byte order mark (as Notepad and Excel do); its first row used to be skipped as a missing audio file
+    - Write the training run's `hop_length` into the voice config, which phoneme alignments and streaming need for non-default hop lengths
+    - `piper.train.infer_torch` uses the voice's `default_speaker_id` when a request gives no speaker
+    - Import the training code with PyTorch versions that no longer have `torch.jit.script`
+
+- Convert audio to 16-bit PCM with fewer temporary copies
+
 ## 1.9.2
 
 - Give GPU memory back after each utterance when running on CUDA (#102)
