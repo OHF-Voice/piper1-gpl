@@ -602,6 +602,30 @@ def test_adjacent_raw_phonemes() -> None:
     assert voice.phonemize("[[a]][[b]]") == voice.phonemize("[[ab]]")
 
 
+def test_punctuation_after_raw_phonemes() -> None:
+    """Punctuation after a raw block is kept, like after a word.
+
+    espeak-ng only saw the text after the block, so it dropped the
+    punctuation (or read "!" as "exclamation"), and the next word ran into the
+    raw block with no sentence break.
+    """
+    voice = PiperVoice.load(_TEST_VOICE)
+    for punctuation in (".", "!", "?"):
+        assert voice.phonemize(f"Say [[ wˈɜːld ]]{punctuation}") == voice.phonemize(
+            f"Say world{punctuation}"
+        )
+
+    assert voice.phonemize("Say [[ wˈɜːld ]]. Then go.") == voice.phonemize(
+        "Say world. Then go."
+    )
+    assert voice.phonemize("Say [[ wˈɜːld ]], then go.") == voice.phonemize(
+        "Say world, then go."
+    )
+    assert voice.phonemize("Say [[ wˈɜːld ]] , then go.") == voice.phonemize(
+        "Say world, then go."
+    )
+
+
 def test_raw_phonemes_match_espeak() -> None:
     """Test that [[ raw phonemes ]] are split like espeak-ng output."""
     voice = PiperVoice.load(_TEST_VOICE)

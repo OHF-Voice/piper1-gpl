@@ -34,6 +34,11 @@ _DEFAULT_SYNTHESIS_CONFIG = SynthesisConfig()
 _MAX_WAV_VALUE = 32767.0
 _PHONEME_BLOCK_PATTERN = re.compile(r"(\[\[.*?\]\])")
 
+# One punctuation mark right after a [[ raw phonemes ]] block, as espeak-ng
+# reports clause terminators. Runs such as "..." are left to espeak-ng.
+_RAW_BLOCK_PUNCTUATION_PATTERN = re.compile(r"^ *([.!?,:;])(?![.!?,:;…])")
+_SENTENCE_END_PUNCTUATION = {".", "!", "?"}
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -381,10 +386,12 @@ class PiperVoice:
                     # Start new sentence
                     phonemes.append([])
 
-                # A preceding raw block may have added this separator already.
+                # A preceding raw block may have added this separator already,
+                # and a sentence never starts with one.
                 if (
                     (i > 0)
                     and text_parts[i - 1].endswith(" ")
+                    and phonemes[-1]
                     and phonemes[-1][-1:] != [" "]
                 ):
                     phonemes[-1].append(" ")
@@ -400,6 +407,26 @@ class PiperVoice:
                     phonemes[-1].append(" ")
 
                 continue
+
+            if prev_raw_phonemes and phonemes and phonemes[-1]:
+                # espeak-ng drops punctuation that has no word before it, and
+                # reads a lone "!" as the word "exclamation". So punctuation
+                # right after a raw block is added here, the way
+                # EspeakPhonemizer adds clause terminators.
+                punctuation_match = _RAW_BLOCK_PUNCTUATION_PATTERN.match(text_part)
+                if punctuation_match is not None:
+                    punctuation = punctuation_match.group(1)
+                    if phonemes[-1][-1:] == [" "]:
+                        phonemes[-1].pop()
+
+                    phonemes[-1].append(punctuation)
+                    if punctuation in _SENTENCE_END_PUNCTUATION:
+                        # Start new sentence
+                        phonemes.append([])
+                    else:
+                        phonemes[-1].append(" ")
+
+                    text_part = text_part[punctuation_match.end() :]
 
             # Arabic diacritization
             if (self.config.espeak_voice == "ar") and self.use_tashkeel:
