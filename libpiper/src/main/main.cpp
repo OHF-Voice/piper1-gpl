@@ -103,29 +103,7 @@ auto main(int argc, char *argv[]) -> int {
                            espeak_path_str.c_str());
     }
 
-    piper_synthesize_options options;
-    options.speaker_id = 0;
-    options.length_scale = DEFAULT_LENGTH_SCALE;
-    options.noise_scale = DEFAULT_NOISE_SCALE;
-    options.noise_w_scale = DEFAULT_NOISE_W_SCALE;
-
-    // Speaker ID
-    if (runConfig.speakerId) {
-      options.speaker_id = runConfig.speakerId.value();
-    }
-
-    // Scales
-    if (runConfig.noiseScale) {
-      options.noise_scale = runConfig.noiseScale.value();
-    }
-
-    if (runConfig.lengthScale) {
-      options.length_scale = runConfig.lengthScale.value();
-    }
-
-    if (runConfig.noiseW) {
-      options.noise_w_scale = runConfig.noiseW.value();
-    }
+    piper_synthesize_options options = getSynthesizeOptions(runConfig, piper);
 
     if (runConfig.outputType == piper::OUTPUT_DIRECTORY) {
       // NOLINTNEXTLINE(bugprone-unchecked-optional-access)

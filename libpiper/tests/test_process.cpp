@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "piper.h"
+#include "piper_impl.hpp"
 #include "utils/piper_test_assets.h"
 #include "utils/process.hpp"
 
@@ -151,4 +152,36 @@ TEST_F(ProcessTest, ProcessInputStreamJson) {
   std::string audio_data = cout_buffer.str();
   ASSERT_GT(audio_data.length(), 44);
   ASSERT_EQ(audio_data.substr(0, 4), "RIFF");
+}
+
+TEST_F(ProcessTest, SynthesizeOptionsUseVoiceDefaults) {
+  piper_synthesizer *voice =
+      piper_create(assets->modelPath().string().c_str(),
+                   assets->configPath().string().c_str(),
+                   PiperTestAssets::espeakDataPath().string().c_str());
+  ASSERT_NE(voice, nullptr);
+
+  // As if set in the "inference" section of the voice config
+  voice->synth_length_scale = 1.3F;
+  voice->synth_noise_scale = 0.5F;
+  voice->synth_noise_w_scale = 0.333F;
+
+  piper::RunConfig runConfig;
+  piper_synthesize_options options = getSynthesizeOptions(runConfig, voice);
+  EXPECT_EQ(options.speaker_id, 0);
+  EXPECT_FLOAT_EQ(options.length_scale, 1.3F);
+  EXPECT_FLOAT_EQ(options.noise_scale, 0.5F);
+  EXPECT_FLOAT_EQ(options.noise_w_scale, 0.333F);
+
+  // Command-line options override the voice, one by one
+  runConfig.speakerId = 2;
+  runConfig.lengthScale = 0.9F;
+  runConfig.noiseScale = 0.0F;
+  options = getSynthesizeOptions(runConfig, voice);
+  EXPECT_EQ(options.speaker_id, 2);
+  EXPECT_FLOAT_EQ(options.length_scale, 0.9F);
+  EXPECT_FLOAT_EQ(options.noise_scale, 0.0F);
+  EXPECT_FLOAT_EQ(options.noise_w_scale, 0.333F);
+
+  piper_free(voice);
 }
