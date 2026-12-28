@@ -377,13 +377,15 @@ class PiperVoice:
             if text_part.startswith("[["):
                 prev_raw_phonemes = True
 
-                # Phonemes
-                if not phonemes:
-                    # Start new sentence
+                # Only a terminator from the preceding text ends a sentence.
+                if not phonemes or (
+                    phonemes[-1]
+                    and phonemes[-1][-1] in {".", "?", "!"}
+                    and text_parts[i - 1].strip()
+                ):
                     phonemes.append([])
-
                 # A preceding raw block may have added this separator already.
-                if (
+                elif (
                     (i > 0)
                     and text_parts[i - 1].endswith(" ")
                     and phonemes[-1][-1:] != [" "]

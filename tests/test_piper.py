@@ -616,6 +616,15 @@ def test_raw_phonemes() -> None:
     assert phonemes_str == "bˈætmæn ɪz bɹˈuːs wˈe‍ɪn"
 
 
+@pytest.mark.parametrize("mark", [".", "?", "!", ","])
+def test_raw_phonemes_after_punctuation(mark: str) -> None:
+    """A pronunciation override preserves sentence and clause boundaries."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    assert voice.phonemize(
+        f"First sentence{mark} [[ sˈɛkənd ]] sentence."
+    ) == voice.phonemize(f"First sentence{mark} Second sentence.")
+
+
 def test_adjacent_raw_phonemes() -> None:
     """Two raw blocks share the word boundary between them."""
     voice = PiperVoice.load(_TEST_VOICE)
