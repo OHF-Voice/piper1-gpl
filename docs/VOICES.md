@@ -70,7 +70,6 @@ Supported languages:
 * Татарча, Russia (Tatar, tt_RU)
 * украї́нська мо́ва, Ukraine (Ukrainian, uk_UA)
 * <span dir="rtl">اردو</span>, Pakistan (Urdu, ur_PK)
-* Oʻzbekcha, Uzbekistan (Uzbek, uz_UZ)
 * Tiếng Việt, Vietnam (Vietnamese, vi_VN)
 * isiXhosa, South Africa (Xhosa, xh_ZA)
 * 简体中文, China (Chinese, zh_CN)
