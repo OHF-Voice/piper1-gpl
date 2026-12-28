@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.request import urlopen
 
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, abort, render_template, request
 
 from . import PiperVoice, SynthesisConfig
 from .download_voices import VOICES_JSON, download_voice
@@ -276,6 +276,19 @@ def main() -> None:
         with urlopen(VOICES_JSON) as response:
             return json.load(response)
 
+    def request_data(required_field: str) -> Dict[str, Any]:
+        """Accept raw JSON from command-line clients even without a JSON content type."""
+        data = request.get_json(force=True)
+        if not isinstance(data, dict):
+            abort(400, description="Expected a JSON object")
+
+        value = data.get(required_field)
+        if not isinstance(value, str) or not value.strip():
+            abort(400, description=f"{required_field} must be a non-empty string")
+
+        data[required_field] = value.strip()
+        return data
+
     @app.route("/download", methods=["POST"])
     def app_download() -> str:
         """Download a voice.
@@ -292,10 +305,8 @@ def main() -> None:
         Returns the name of the voice.
         Voice format must be <language>-<name>-<quality> like "en_US-lessac-medium".
         """
-        data = json.loads(request.data)
-        model_id = data.get("voice")
-        if not model_id:
-            raise ValueError("voice is required")
+        data = request_data("voice")
+        model_id = data["voice"]
 
         force_redownload = data.get("force_redownload", False)
         return download_voice(model_id, download_dir, force_redownload=force_redownload)
@@ -319,10 +330,8 @@ def main() -> None:
         Anything left out falls back to the command-line arguments, and then to
         the voice config. See /info for the defaults of the current voice.
         """
-        data = json.loads(request.data)
-        text = data.get("text", "").strip()
-        if not text:
-            raise ValueError("No text provided")
+        data = request_data("text")
+        text = data["text"]
 
         _LOGGER.debug(data)
 
