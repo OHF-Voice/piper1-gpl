@@ -110,3 +110,53 @@ def test_text_uses_no_phonemizer(monkeypatch, tmp_path):
 def test_every_phoneme_type_is_covered():
     # A new PhonemeType fails here until it has a branch and a case above
     assert set(PhonemeType) == {PhonemeType.ESPEAK, PhonemeType.TEXT, *_PHONEMIZERS}
+
+
+@pytest.mark.parametrize(
+    "num_speakers, default_speaker_id, expected_default",
+    [(2, None, 0), (2, 0, 0), (2, 1, 1), (1, 0, None)],
+)
+def test_infer_torch_default_speaker(
+    monkeypatch, tmp_path, num_speakers, default_speaker_id, expected_default
+):
+    """Use the voice's default for omitted speaker ids, not always zero."""
+    speakers = []
+
+    class SpeakerModel(_StubModel):
+        def __call__(self, *args, sid=None, **kwargs):
+            speakers.append(sid.item() if sid is not None else None)
+            return super().__call__(*args, **kwargs)
+
+    monkeypatch.setattr(infer_torch, "load_vits_model", lambda path: SpeakerModel())
+
+    config = json.loads((_TEST_DIR / "test_voice.onnx.json").read_text("utf-8"))
+    config["num_speakers"] = num_speakers
+    config["phoneme_type"] = PhonemeType.TEXT.value
+    if default_speaker_id is not None:
+        config["default_speaker_id"] = default_speaker_id
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), "utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "infer_torch",
+            "--checkpoint",
+            "unused.ckpt",
+            "--config",
+            str(config_path),
+            "--output-dir",
+            str(tmp_path / "out"),
+        ],
+    )
+    requests = [{"text": "a"}, {"text": "a", "speaker_id": None}]
+    expected = [expected_default, expected_default]
+    if num_speakers > 1:
+        requests += [{"text": "a", "speaker_id": 0}, {"text": "a", "speaker_id": 1}]
+        expected += [0, 1]
+    monkeypatch.setattr(
+        sys, "stdin", io.StringIO("\n".join(map(json.dumps, requests)) + "\n")
+    )
+    infer_torch.main()
+    assert speakers == expected
