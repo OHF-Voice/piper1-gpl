@@ -61,6 +61,25 @@ def test_long_text_is_diacritized_in_sentence_chunks(
     assert actual_text == "\n".join(diacritizer(s) for s in sentences * 3)
 
 
+@pytest.mark.parametrize("separator", ("\n", "\t", "\u00a0", "\r\n"))
+def test_whitespace_is_kept_and_does_not_join_words(
+    diacritizer, separator: str
+) -> None:
+    """Whitespace the model has no id for must not glue the words together.
+
+    "ثم\\nذهب الطالب" was diacritized as "ثمذهب الطالب" (the line break was
+    dropped before inference), so the first word came back as "ثَمَ" instead of
+    "ثُمَّ" and the next one changed too.
+    """
+    text = f"ثم{separator}ذهب الطالب"
+    with_space = diacritizer("ثم ذهب الطالب")
+
+    actual_text = diacritizer(text)
+
+    assert strip_diacritics(actual_text) == text
+    assert actual_text == with_space.replace(" ", separator, 1)
+
+
 def test_split_long_text_without_sentence_end() -> None:
     """A sentence over the limit is cut at spaces, and nothing is lost."""
     text = "ذهب الطالب إلى المدرسة " * 10
