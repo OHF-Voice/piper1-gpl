@@ -194,6 +194,9 @@ typedef struct piper_create_options {
   /**
    * \brief Path to espeak-ng data directory, or NULL if not needed (text
    * phonemes).
+   *
+   * espeak-ng is shared by all synthesizers in a process, so the path of the
+   * first one created is used until all of them are freed.
    */
   const char *espeak_data_path;
 
@@ -313,6 +316,9 @@ piper_default_synthesize_options(piper_synthesizer *synth);
  * \param text text to synthesize into audio.
  *
  * \param options synthesis options or NULL for defaults.
+ *
+ * espeak-ng has one global state, so this must not run in two threads at the
+ * same time, even for two different synthesizers.
  *
  * \sa \ref piper_synthesize_next
  *

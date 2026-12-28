@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <thread>
 #include <unordered_map>
 
@@ -33,6 +34,41 @@
 #include <espeak-ng/speak_lib.h>
 
 using json = nlohmann::json;
+
+// espeak-ng keeps one global state per process, and espeak_Initialize frees
+// and reloads its tables. So the first espeak synthesizer initializes it, the
+// others share it, and the last one to be freed terminates it. Like the Python
+// bridge, the data path of the first synthesizer is used for all of them.
+static std::mutex espeak_mutex;
+static int espeak_users = 0;
+
+static auto espeak_acquire(const char *data_path) -> bool {
+  std::lock_guard<std::mutex> lock(espeak_mutex);
+  if (espeak_users == 0 &&
+      espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, data_path, 0) < 0) {
+    return false;
+  }
+  espeak_users++;
+  return true;
+}
+
+static void espeak_release() {
+  std::lock_guard<std::mutex> lock(espeak_mutex);
+  if (espeak_users > 0 && --espeak_users == 0) {
+    espeak_Terminate();
+  }
+}
+
+// Gives the espeak-ng reference back if creating a synthesizer fails (or
+// throws) after espeak_acquire. Cleared once the synthesizer is returned.
+struct EspeakLease {
+  bool held = false;
+  ~EspeakLease() {
+    if (held) {
+      espeak_release();
+    }
+  }
+};
 
 // Decoder chunking for streaming. A context of STREAM_CONTEXT_FRAMES latent
 // frames on each side makes the chunked output identical to decoding the
@@ -157,10 +193,12 @@ auto piper_create_with_options(const piper_create_options *options)
     phoneme_type = config["phoneme_type"].get<PhonemeType>();
   }
 
-  if (phoneme_type == PhonemeType::Espeak &&
-      espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, final_espeak_data_path,
-                        0) < 0) {
-    return nullptr;
+  EspeakLease espeak_lease;
+  if (phoneme_type == PhonemeType::Espeak) {
+    if (!espeak_acquire(final_espeak_data_path)) {
+      return nullptr;
+    }
+    espeak_lease.held = true;
   }
 
   auto *synth = new piper_synthesizer();
@@ -431,6 +469,7 @@ auto piper_create_with_options(const piper_create_options *options)
         Ort::Session(ort_env, model_path_ort, synth->session_options));
   }
 
+  espeak_lease.held = false; // piper_free releases it from here on
   return synth;
 }
 
@@ -449,7 +488,7 @@ void piper_free(struct piper_synthesizer *synth) {
     return;
   }
   if (synth->phoneme_type == PhonemeType::Espeak) {
-    espeak_Terminate();
+    espeak_release();
   }
   delete synth;
 }
