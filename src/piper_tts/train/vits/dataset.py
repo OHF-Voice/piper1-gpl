@@ -206,7 +206,7 @@ class VitsDataModule(L.LightningDataModule):
         speaker_id_map: Dict[str, int] = {}
         if self.is_multispeaker:
             # Generate speaker id map
-            with open(self.csv_path, "r", encoding="utf-8") as csv_file:
+            with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
                 reader = csv.reader(csv_file, delimiter="|")
                 for row in reader:
                     assert (
@@ -314,7 +314,7 @@ class VitsDataModule(L.LightningDataModule):
         num_utterances = 0
         phoneme_ids_paths: List[Path] = []
         report_prepare: Optional[bool] = None
-        with open(self.csv_path, "r", encoding="utf-8") as csv_file:
+        with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
             reader = csv.reader(csv_file, delimiter="|")
             for row_number, row in enumerate(reader, start=1):
                 utt_id = row[0]
@@ -497,7 +497,7 @@ class VitsDataModule(L.LightningDataModule):
         all_utts: list[CachedUtterance] = []
         speaker_id_map = self.piper_config.speaker_id_map
 
-        with open(self.csv_path, "r", encoding="utf-8") as csv_file:
+        with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
             reader = csv.reader(csv_file, delimiter="|")
             for row_number, row in enumerate(reader, start=1):
                 utt_id = row[0]
