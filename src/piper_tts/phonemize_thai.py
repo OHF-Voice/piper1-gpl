@@ -86,8 +86,8 @@ _GROUPED_NUMBER = re.compile(r"(?<=\d),(?=\d{3}\b)")
 # The leading minus only counts at a word boundary, so the hyphen in a compound
 # like โควิด-19 stays a hyphen instead of turning the number negative.
 _NUMBER = re.compile(r"(?<!\w)-?\d+(?:\.\d+)?")
-_BAHT = re.compile(r"฿\s*(-?[\d.]+)")
-_PERCENT = re.compile(r"(-?[\d.]+)\s*%")
+_BAHT = re.compile(r"฿\s*(-?\d+(?:\.\d+)?)")
+_PERCENT = re.compile(r"(-?\d+(?:\.\d+)?)\s*%")
 
 # Punctuation kept as phonemes. These all have ids in the default map and give
 # the duration predictor its pause and intonation cues.
