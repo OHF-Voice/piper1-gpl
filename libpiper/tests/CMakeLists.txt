@@ -65,6 +65,7 @@ add_executable(piper_test
    test_process.cpp
    test_wav_headers.cpp
    test_wavfile.cpp
+   test_raw_pcm.cpp
    test_japanese.cpp
    test_streaming.cpp
 )
@@ -109,6 +110,22 @@ endif()
 include(GoogleTest)
 get_target_property(PIPER_BINARY_DIR piper BINARY_DIR)
 get_target_property(PIPER_EXE_BINARY_DIR piper_exe BINARY_DIR)
+
+# Exercise the actual CLI with the tiny, repository-bundled silence model.
+if(Python3_FOUND)
+    add_test(NAME PiperRawStdout
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/check_raw_stdout.py"
+            $<TARGET_FILE:piper_exe>
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/test_voice.onnx"
+            "${CMAKE_BINARY_DIR}/espeak_ng-install/share/espeak-ng-data")
+    set_tests_properties(PiperRawStdout PROPERTIES TIMEOUT 180)
+    if(WIN32)
+        set_property(TEST PiperRawStdout PROPERTY ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:piper>"
+            "PATH=path_list_prepend:${ONNXRUNTIME_DIR}/lib")
+    endif()
+endif()
 
 gtest_discover_tests(piper_test
     DISCOVERY_MODE PRE_TEST

@@ -42,6 +42,15 @@ find its data without depending on the original build directory. The data in
 install\bin\piper_exe.exe --version
 ```
 
+The standalone CLI supports `--output_raw` (also `--output-raw`) to stream
+signed 16-bit little-endian mono PCM to stdout, flushing after each synthesis
+chunk. Its sample rate is the voice's sample rate. The existing `-f -` option
+continues to stream 32-bit float WAV instead.
+
+Only one output mode can be active; the last explicit output-mode argument
+wins. JSON input with raw stdout can set `speaker_id`, but cannot override
+`output_file`, since writing file names to stdout would corrupt the PCM stream.
+
 Target machines also need the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
 appropriate for the compiler version and target architecture.
 
