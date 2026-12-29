@@ -214,6 +214,17 @@ def test_punctuation_is_kept(phonemizer: LithuanianPhonemizer) -> None:
     assert "?" in "".join(phonemizer.phonemize("Dabar?")[0])
 
 
+def test_separators_inside_numbers_are_kept(phonemizer: LithuanianPhonemizer) -> None:
+    """Without them, 3,14 was read as 314 and 2020-2024 as 20202024."""
+    # triːs kabɭˈeɭis ("comma") kʲeturʲˈoːɭika
+    ipa = "".join(phonemizer.phonemize("3,14.")[0])
+    assert "kabɭˈeɭis" in ipa
+    assert ipa.endswith(".") and "," not in ipa
+
+    assert phonemizer.phonemize("2020-2024") == phonemizer.phonemize("2020 2024")
+    assert phonemizer.phonemize("10:30,") == phonemizer.phonemize("10 30,")
+
+
 def test_expand_text_hook_runs_before_phonemization(dictionary_path: Path) -> None:
     """Number/abbreviation expansion ships with the voice, not with piper."""
     phonemizer = LithuanianPhonemizer(dictionary_path, expand_text=lambda t: "dabar")
