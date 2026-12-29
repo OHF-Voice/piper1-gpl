@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -136,6 +137,31 @@ TEST_F(PiperTest, DefaultSynthesizeOptions) {
   ASSERT_FLOAT_EQ(options.length_scale, 1.0F);
   ASSERT_FLOAT_EQ(options.noise_scale, 0.667F);
   ASSERT_FLOAT_EQ(options.noise_w_scale, 0.8F);
+
+  piper_free(synth);
+}
+
+TEST_F(PiperTest, DefaultSpeakerId) {
+  auto multiSpeakerAssets = PiperTestAssets::textModel();
+  std::ifstream config_stream(multiSpeakerAssets->configPath());
+  auto config = nlohmann::json::parse(config_stream);
+  ASSERT_GT(config["num_speakers"].get<int>(), 2);
+  config["default_speaker_id"] = 2;
+
+  auto config_path = std::filesystem::temp_directory_path() /
+                     "piper_test_default_speaker.onnx.json";
+  std::ofstream(config_path) << config;
+  piper_synthesizer *synth =
+      piper_create(multiSpeakerAssets->modelPath().string().c_str(),
+                   config_path.string().c_str(), nullptr);
+  std::filesystem::remove(config_path);
+  ASSERT_NE(synth, nullptr);
+
+  EXPECT_EQ(piper_default_synthesize_options(synth).speaker_id, 2);
+
+  // Without options, the default speaker speaks
+  ASSERT_EQ(piper_synthesize_start(synth, "Це є тест.", nullptr), PIPER_OK);
+  EXPECT_EQ(synth->speaker_id, 2);
 
   piper_free(synth);
 }
