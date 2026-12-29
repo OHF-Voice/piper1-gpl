@@ -78,6 +78,72 @@ def test_invalid_request_returns_bad_request(
     download.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "setting",
+    [
+        '"speaker_id": "one"',
+        '"speaker_id": ""',
+        '"speaker_id": Infinity',
+        '"length_scale": "slow"',
+        '"length_scale": [1]',
+        '"length_scale": NaN',
+        '"noise_scale": ""',
+        '"noise_w_scale": {}',
+        '"sentence_silence": Infinity',
+        '"voice": ["a"]',
+        '"speaker": {"id": 1}',
+    ],
+)
+def test_invalid_setting_returns_bad_request(
+    monkeypatch: pytest.MonkeyPatch, setting: str
+) -> None:
+    """Reject optional settings of the wrong type as client errors."""
+    monkeypatch.setattr(
+        sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
+    )
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    with run.call_args.args[0].test_client() as client:
+        response = client.post(
+            "/synthesize",
+            data=f'{{"text": "a", {setting}}}',
+            content_type="application/json",
+        )
+
+    assert response.status_code == 400
+
+
+def test_settings_defaults_and_numeric_strings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A null setting counts as left out, and numbers may be sent as strings."""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["piper_tts.http_server", "-m", str(_TEST_VOICE), "--length-scale", "1.5"],
+    )
+    with patch.object(http_server.Flask, "run", autospec=True) as run:
+        http_server.main()
+
+    data = {
+        "text": "a",
+        "voice": None,
+        "speaker": None,
+        "speaker_id": "0",
+        "length_scale": None,
+        "noise_scale": "0.5",
+    }
+    with run.call_args.args[0].test_client() as client, patch.object(
+        http_server.PiperVoice, "synthesize", return_value=[]
+    ) as synthesize:
+        response = client.post("/synthesize", json=data)
+
+    assert response.status_code == 200
+    syn_config = synthesize.call_args.args[1]
+    assert syn_config.speaker_id == 0
+    assert syn_config.length_scale == 1.5
+    assert syn_config.noise_scale == 0.5
+
+
 def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
     """Report that the server is up without synthesizing anything."""
     monkeypatch.setattr(

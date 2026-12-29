@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import logging
+import math
 import time
 import wave
 from pathlib import Path
@@ -17,6 +18,15 @@ from .download_voices import VOICES_JSON, download_voice
 from .voice import _with_sentence_silence
 
 _LOGGER = logging.getLogger()
+
+_NUMBER_SETTINGS = {
+    "speaker_id": int,
+    "length_scale": float,
+    "noise_scale": float,
+    "noise_w_scale": float,
+    "sentence_silence": float,
+}
+"""Settings of a synthesis request that are numbers, and their types."""
 
 
 def main() -> None:
@@ -291,6 +301,29 @@ def main() -> None:
         data[required_field] = value.strip()
         return data
 
+    def synthesis_data() -> Dict[str, Any]:
+        """Request data with null settings left out and numbers converted."""
+        data = {k: v for k, v in request_data("text").items() if v is not None}
+
+        for field in ("voice", "speaker"):
+            if isinstance(data.get(field), (list, dict)):
+                abort(400, description=f"{field} must be a string")
+
+        for field, number_type in _NUMBER_SETTINGS.items():
+            if field not in data:
+                continue
+
+            try:
+                data[field] = number_type(data[field])
+                is_valid = math.isfinite(data[field])
+            except (TypeError, ValueError, OverflowError):
+                is_valid = False
+
+            if not is_valid:
+                abort(400, description=f"{field} must be a number")
+
+        return data
+
     @app.route("/download", methods=["POST"])
     def app_download() -> str:
         """Download a voice.
@@ -329,10 +362,10 @@ def main() -> None:
           "sentence_silence": 0.0        (optional, seconds)
         }
 
-        Anything left out falls back to the command-line arguments, and then to
-        the voice config. See /info for the defaults of the current voice.
+        Anything left out or null falls back to the command-line arguments, and
+        then to the voice config. See /info for the defaults of the current voice.
         """
-        data = request_data("text")
+        data = synthesis_data()
         text = data["text"]
 
         _LOGGER.debug(data)
@@ -360,9 +393,7 @@ def main() -> None:
         defaults = voice_defaults(voice)
 
         speaker_id: Optional[int] = data.get("speaker_id")
-        if speaker_id is not None:
-            speaker_id = int(speaker_id)
-        elif voice.config.num_speakers > 1:
+        if (speaker_id is None) and (voice.config.num_speakers > 1):
             speaker = data.get("speaker")
             if speaker:
                 speaker_id = voice.config.speaker_id_map.get(speaker)
@@ -386,12 +417,10 @@ def main() -> None:
 
         syn_config = SynthesisConfig(
             speaker_id=speaker_id,
-            length_scale=float(data.get("length_scale", defaults["length_scale"])),
-            noise_scale=float(data.get("noise_scale", defaults["noise_scale"])),
-            noise_w_scale=float(data.get("noise_w_scale", defaults["noise_w_scale"])),
-            sentence_silence=float(
-                data.get("sentence_silence", defaults["sentence_silence"])
-            ),
+            length_scale=data.get("length_scale", defaults["length_scale"]),
+            noise_scale=data.get("noise_scale", defaults["noise_scale"]),
+            noise_w_scale=data.get("noise_w_scale", defaults["noise_w_scale"]),
+            sentence_silence=data.get("sentence_silence", defaults["sentence_silence"]),
         )
 
         _LOGGER.debug("Synthesizing text: '%s' with config=%s", text, syn_config)
