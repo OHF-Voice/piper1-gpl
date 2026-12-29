@@ -488,7 +488,8 @@ class PiperVoice:
                 audio = audio_result
 
             if syn_config.normalize_audio:
-                max_val = np.max(np.abs(audio))
+                # Find the peak without allocating an absolute-value array.
+                max_val = max(abs(audio.min()), abs(audio.max()))
                 if max_val < 1e-8:
                     # Prevent division by zero
                     audio = np.zeros_like(audio)
