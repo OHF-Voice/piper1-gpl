@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <limits>
 #include <thread>
 #include <unordered_map>
@@ -82,7 +83,22 @@ static auto utf8_to_codepoints(const std::string &s) -> std::vector<Phoneme> {
   return codepoints;
 }
 
-auto piper_create_with_options(const piper_create_options *options)
+// The API is called from C, where nothing can catch an exception of the JSON
+// parser or onnxruntime: print the reason and return error_result instead.
+template <typename Result, typename Function>
+static auto catch_exceptions(const char *name, Result error_result,
+                             Function function) -> Result {
+  try {
+    return function();
+  } catch (const std::exception &e) {
+    std::cerr << name << ": " << e.what() << '\n';
+  } catch (...) {
+    std::cerr << name << ": unknown error" << '\n';
+  }
+  return error_result;
+}
+
+static auto create_synthesizer(const piper_create_options *options)
     -> struct piper_synthesizer * {
   // onnx
   static Ort::Env ort_env{ORT_LOGGING_LEVEL_WARNING, "piper"};
@@ -163,7 +179,8 @@ auto piper_create_with_options(const piper_create_options *options)
     return nullptr;
   }
 
-  auto *synth = new piper_synthesizer();
+  auto new_synth = std::make_unique<piper_synthesizer>();
+  auto *synth = new_synth.get();
   synth->phoneme_type = phoneme_type;
 
   // Load config options
@@ -387,11 +404,9 @@ auto piper_create_with_options(const piper_create_options *options)
       if (ph->load(synth->openjtalk_dict_dir)) {
         synth->japanese_phonemizer = std::move(ph);
       } else {
-        piper_free(synth);
         return nullptr;
       }
     } catch (...) {
-      piper_free(synth);
       return nullptr;
     }
   }
@@ -431,7 +446,14 @@ auto piper_create_with_options(const piper_create_options *options)
         Ort::Session(ort_env, model_path_ort, synth->session_options));
   }
 
-  return synth;
+  return new_synth.release();
+}
+
+auto piper_create_with_options(const piper_create_options *options)
+    -> struct piper_synthesizer * {
+  return catch_exceptions<struct piper_synthesizer *>(
+      "piper_create_with_options", nullptr,
+      [&]() { return create_synthesizer(options); });
 }
 
 auto piper_create(const char *model_path, const char *config_path,
@@ -501,8 +523,8 @@ fake_cp_for_pinyin(const std::string &s,
   return cp;
 }
 
-auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
-                            const piper_synthesize_options *options) -> int {
+static auto synthesize_start(struct piper_synthesizer *synth, const char *text,
+                             const piper_synthesize_options *options) -> int {
   if (synth == nullptr) {
     return PIPER_ERR_GENERIC;
   }
@@ -851,6 +873,13 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
   return PIPER_OK;
 }
 
+auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
+                            const piper_synthesize_options *options) -> int {
+  return catch_exceptions("piper_synthesize_start", PIPER_ERR_GENERIC, [&]() {
+    return synthesize_start(synth, text, options);
+  });
+}
+
 // Copy a tensor's values into floats. Split fp16 voices produce a float16
 // latent (and may produce float16 alignments or audio), while split fp32
 // voices are float throughout; this reads either without assuming float.
@@ -1119,8 +1148,8 @@ static auto synthesize_next_streaming(struct piper_synthesizer *synth,
   return chunk->is_last ? PIPER_DONE : PIPER_OK;
 }
 
-auto piper_synthesize_next(struct piper_synthesizer *synth,
-                           struct piper_audio_chunk *chunk) -> int {
+static auto synthesize_next(struct piper_synthesizer *synth,
+                            struct piper_audio_chunk *chunk) -> int {
   if (synth == nullptr) {
     return PIPER_ERR_GENERIC;
   }
@@ -1262,6 +1291,12 @@ auto piper_synthesize_next(struct piper_synthesizer *synth,
   }
 
   return chunk->is_last ? PIPER_DONE : PIPER_OK;
+}
+
+auto piper_synthesize_next(struct piper_synthesizer *synth,
+                           struct piper_audio_chunk *chunk) -> int {
+  return catch_exceptions("piper_synthesize_next", PIPER_ERR_GENERIC,
+                          [&]() { return synthesize_next(synth, chunk); });
 }
 
 auto piper_version(void) -> char const * { return PIPER_VERSION; }
