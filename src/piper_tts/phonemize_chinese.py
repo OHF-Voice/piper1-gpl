@@ -201,7 +201,7 @@ PERCENT_PATTERN = re.compile(
 
 # A hyphen between two numbers or after a Latin letter: 3-5天, 5%-10%, A-1.
 # It is not a minus sign, so it becomes a dash (a short pause).
-HYPHEN_PATTERN = re.compile(r"(?<=[0-9A-Za-z%％℃])-(?=-?\d)")
+HYPHEN_PATTERN = re.compile(r"(?<=[\dA-Za-z%％℃])-(?=-?\d)")
 
 # Thousands separators inside a number: 1,250 / 1,400,000
 GROUPED_NUMBER_PATTERN = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!,?\d)")

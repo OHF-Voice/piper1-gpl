@@ -33,8 +33,10 @@ def test_hyphen_between_numbers_is_not_a_minus() -> None:
     phonemizer.number_engine = RbnfEngine.for_language("zh")
 
     # The dash is a short pause in the phoneme id map; a hyphen has no id.
-    assert phonemizer._numbers_to_words("需要3-5天。") == "需要三—五天。"
-    assert phonemizer._numbers_to_words("气温10-20℃。") == "气温十—二十度。"
+    for text in ("需要3-5天。", "需要３-５天。"):
+        assert phonemizer._numbers_to_words(text) == "需要三—五天。"
+    for text in ("气温10-20℃。", "气温１０-20℃。"):
+        assert phonemizer._numbers_to_words(text) == "气温十—二十度。"
     assert phonemizer._numbers_to_words("气温10℃-20℃。") == "气温十度—二十度。"
     assert phonemizer._numbers_to_words("增长5%-10%。") == "增长百分之五—百分之十。"
     assert phonemizer._numbers_to_words("波音747-400") == "波音七百四十七—四百"
