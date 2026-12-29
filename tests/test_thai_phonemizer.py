@@ -145,12 +145,25 @@ def test_grouped_and_decimal_numbers(phonemizer: ThaiPhonemizer) -> None:
     assert _one(phonemizer, "3.5") == "saːm5 cut2 haː3"
 
 
+def test_number_beside_thai_letters(phonemizer: ThaiPhonemizer) -> None:
+    """Thai often has no space between a number and the words around it."""
+    assert _one(phonemizer, "ห้อง5") == "hɔːŋ3haː3"
+    assert (
+        _one(phonemizer, "ราคา1,250บาท")
+        == "raː1kʰaː1nɯŋ2 pʰan1 sɔːŋ5 rɔːj4 haː3 sip2baːt2"
+    )
+    assert _one(phonemizer, "ลด50%") == "lot4haː3 sip2 pɤː1sen1"
+    assert _one(phonemizer, "ราคา฿50") == "raː1kʰaː1haː3 sip2 baːt2"
+
+
 def test_negative_number(phonemizer: ThaiPhonemizer) -> None:
     assert _one(phonemizer, "-5") == "lop4 haː3"
 
 
 def test_hyphen_is_not_a_minus_sign(phonemizer: ThaiPhonemizer) -> None:
     assert _one(phonemizer, "โควิด-19") == "kʰoː1wit4-sip2 kaw3"
+    # The word ends in a tone mark, not in a letter.
+    assert _one(phonemizer, "ที่-5") == "tʰiː3-haː3"
 
 
 def test_baht_and_percent(phonemizer: ThaiPhonemizer) -> None:
