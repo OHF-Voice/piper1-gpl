@@ -104,6 +104,7 @@ struct piper_synthesizer {
   PhonemeType phoneme_type = PhonemeType::Espeak;
 
   // Default synthesis settings for the voice
+  int default_speaker_id = 0;
   float synth_length_scale = DEFAULT_LENGTH_SCALE;
   float synth_noise_scale = DEFAULT_NOISE_SCALE;
   float synth_noise_w_scale = DEFAULT_NOISE_W_SCALE;

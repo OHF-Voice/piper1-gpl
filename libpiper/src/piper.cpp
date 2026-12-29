@@ -251,6 +251,9 @@ auto piper_create_with_options(const piper_create_options *options)
   }
 
   synth->num_speakers = config["num_speakers"].get<SpeakerId>();
+  if (config.contains("default_speaker_id")) {
+    synth->default_speaker_id = config["default_speaker_id"].get<int>();
+  }
 
   if (config.contains("inference")) {
     auto inference_value = config["inference"];
@@ -463,6 +466,7 @@ auto piper_default_synthesize_options(piper_synthesizer *synth)
   options.noise_w_scale = DEFAULT_NOISE_W_SCALE;
 
   if (synth != nullptr) {
+    options.speaker_id = synth->default_speaker_id;
     options.length_scale = synth->synth_length_scale;
     options.noise_scale = synth->synth_noise_scale;
     options.noise_w_scale = synth->synth_noise_w_scale;

@@ -137,6 +137,7 @@ typedef struct piper_synthesize_options {
    * \brief Id of speaker to use (multi-speaker models only).
    *
    * Id 0 is the first speaker.
+   * The default is the default_speaker_id of the voice config, or else 0.
    */
   int speaker_id;
 
