@@ -64,8 +64,8 @@ The JSON data fields are:
 * `noise_w_scale` (optional) - phoneme width variability
 * `sentence_silence` (optional) - seconds of silence between sentences; defaults to `--sentence-silence` (0)
 
-Fields that are left out fall back to the matching command-line argument, and then
-to the voice config. See `/info` for the defaults of the current voice.
+Fields that are left out or `null` fall back to the matching command-line argument, and
+then to the voice config. See `/info` for the defaults of the current voice.
 
 Get the available voices with:
 
