@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <gtest/gtest.h>
@@ -226,6 +227,71 @@ TEST_F(PiperTest, MultiSentencePhonemesMatchIds) {
   } while (!chunk.is_last);
 
   ASSERT_EQ(num_chunks, 3);
+
+  piper_free(synth);
+}
+
+// A sentence that is too long for the model is queued in parts, cut after a
+// comma or else after a word. Only looks at the queue: synthesizing this much
+// text takes long.
+TEST_F(PiperTest, LongSentenceIsQueuedInParts) {
+  piper_synthesizer *synth =
+      piper_create(assets->modelPath().string().c_str(),
+                   assets->configPath().string().c_str(),
+                   PiperTestAssets::espeakDataPath().string().c_str());
+  ASSERT_NE(synth, nullptr);
+
+  // Phonemes (without BOS/EOS) of each part of a clause repeated count times
+  auto queued_parts = [&](const std::string &clause, int count) {
+    std::string text;
+    for (int i = 0; i < count; i++) {
+      text += clause;
+    }
+    EXPECT_EQ(piper_synthesize_start(synth, text.c_str(), nullptr), PIPER_OK);
+
+    std::vector<std::u32string> parts;
+    while (!synth->phoneme_id_queue.empty()) {
+      const auto &[codepoints, ids] = synth->phoneme_id_queue.front();
+      EXPECT_EQ(codepoints.front(), PHONEME_BOS);
+      EXPECT_EQ(codepoints[codepoints.size() - 2], PHONEME_EOS);
+      EXPECT_EQ(ids.front(), ID_BOS);
+      EXPECT_EQ(ids.back(), ID_EOS);
+
+      std::u32string part;
+      for (std::size_t i = 3; i + 2 < codepoints.size(); i += 3) {
+        part += codepoints[i];
+      }
+      EXPECT_EQ(ids.size(), (part.size() * 2) + 3);
+      parts.push_back(part);
+      synth->phoneme_id_queue.pop();
+    }
+    return parts;
+  };
+
+  // A long but still ordinary sentence is left alone
+  auto parts = queued_parts("the weather is nice today and ", 25);
+  ASSERT_EQ(parts.size(), 1);
+  ASSERT_GT(parts[0].size(), 700);
+
+  parts = queued_parts("the weather is nice today and ", 100);
+  ASSERT_EQ(parts.size(), 4);
+  std::u32string joined;
+  for (const auto &part : parts) {
+    EXPECT_LE(part.size(), 800);
+    EXPECT_GT(part.size(), 400);
+    if (!joined.empty()) {
+      EXPECT_EQ(joined.back(), U' ');
+    }
+    joined += part;
+  }
+  // No word is lost or repeated
+  EXPECT_EQ(std::count(joined.begin(), joined.end(), U' '), (100 * 6) - 1);
+
+  parts = queued_parts("the weather is nice today, and we like it here ", 60);
+  ASSERT_GT(parts.size(), 1);
+  for (std::size_t i = 0; i + 1 < parts.size(); i++) {
+    EXPECT_EQ(parts[i].substr(parts[i].size() - 2), U", ") << i;
+  }
 
   piper_free(synth);
 }
