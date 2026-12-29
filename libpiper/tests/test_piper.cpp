@@ -83,6 +83,28 @@ TEST_F(PiperTest, PiperSynthesisText) {
   piper_free(synth);
 }
 
+// Parentheses mark language switches in espeak-ng's phonemes only. In a text
+// voice they are part of the text, and the words inside must be spoken.
+TEST_F(PiperTest, TextVoiceKeepsWordsInParentheses) {
+  auto textAssets = PiperTestAssets::textModel();
+  piper_synthesizer *synth =
+      piper_create(textAssets->modelPath().string().c_str(),
+                   textAssets->configPath().string().c_str(), nullptr);
+  ASSERT_NE(synth, nullptr);
+
+  auto phoneme_ids = [&](const char *text) {
+    EXPECT_EQ(piper_synthesize_start(synth, text, nullptr), PIPER_OK);
+    EXPECT_EQ(synth->phoneme_id_queue.size(), 1);
+    return synth->phoneme_id_queue.front().second;
+  };
+
+  // The voice has no ids for the parentheses themselves
+  EXPECT_EQ(phoneme_ids("Це (мій) тест."), phoneme_ids("Це мій тест."));
+  EXPECT_EQ(phoneme_ids("Це (мій тест."), phoneme_ids("Це мій тест."));
+
+  piper_free(synth);
+}
+
 TEST_F(PiperTest, DeterministicSynthesis) {
   piper_synthesizer *synth =
       piper_create(assets->modelPath().string().c_str(),

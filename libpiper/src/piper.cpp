@@ -751,6 +751,9 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
       }
     };
 
+    // Only espeak-ng adds language flags such as "(en)". In the other phoneme
+    // types a parenthesis comes from the text.
+    const bool has_lang_flags = synth->phoneme_type == PhonemeType::Espeak;
     bool in_lang_flag = false;
     if (synth->vowel_clusters.empty()) {
       // Fast path: the config defines no clusters, so every codepoint is
@@ -767,7 +770,7 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
           if (phoneme == U')') {
             in_lang_flag = false;
           }
-        } else if (phoneme == U'(') {
+        } else if (has_lang_flags && phoneme == U'(') {
           in_lang_flag = true;
         } else {
           auto ids_for_phoneme = synth->phoneme_id_map.find(phoneme);
@@ -797,7 +800,7 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
             in_lang_flag = false;
           }
           ++i;
-        } else if (phoneme == U'(') {
+        } else if (has_lang_flags && phoneme == U'(') {
           in_lang_flag = true;
           ++i;
         } else {
