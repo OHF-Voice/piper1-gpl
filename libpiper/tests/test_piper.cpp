@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -35,6 +36,51 @@ TEST_F(PiperTest, CreateNullConfigPath) {
       piper_create(assets->modelPath().string().c_str(), nullptr,
                    PiperTestAssets::espeakDataPath().string().c_str());
   ASSERT_NE(synth, nullptr);
+  piper_free(synth);
+}
+
+// The callers may be written in C, so nothing may throw through the API
+TEST_F(PiperTest, CreateErrorsReturnNull) {
+  const std::string model_path = assets->modelPath().string();
+  const std::string espeak_path = PiperTestAssets::espeakDataPath().string();
+  auto config_path =
+      std::filesystem::temp_directory_path() / "piper_test_bad_config.json";
+  auto create = [&](const std::string &model, const std::string &config) {
+    std::ofstream(config_path) << config;
+    piper_synthesizer *synth = nullptr;
+    EXPECT_NO_THROW(synth = piper_create(model.c_str(),
+                                         config_path.string().c_str(),
+                                         espeak_path.c_str()));
+    std::filesystem::remove(config_path);
+    return synth;
+  };
+
+  EXPECT_EQ(create(model_path, "{ not json"), nullptr);
+  EXPECT_EQ(create(model_path, "{}"), nullptr); // num_speakers is required
+  EXPECT_EQ(create("missing.onnx", R"({"num_speakers": 1})"), nullptr);
+  EXPECT_EQ(piper_create(model_path.c_str(), "missing.json", nullptr), nullptr);
+}
+
+TEST_F(PiperTest, UnknownSpeakerIsAnError) {
+  auto multiSpeakerAssets = PiperTestAssets::textModel();
+  piper_synthesizer *synth =
+      piper_create(multiSpeakerAssets->modelPath().string().c_str(),
+                   multiSpeakerAssets->configPath().string().c_str(), nullptr);
+  ASSERT_NE(synth, nullptr);
+
+  piper_synthesize_options options = piper_default_synthesize_options(synth);
+  options.speaker_id = synth->num_speakers;
+  piper_audio_chunk chunk;
+  int result = PIPER_OK;
+  ASSERT_EQ(piper_synthesize_start(synth, "Це є тест.", &options), PIPER_OK);
+  EXPECT_NO_THROW(result = piper_synthesize_next(synth, &chunk));
+  EXPECT_EQ(result, PIPER_ERR_GENERIC);
+
+  // The synthesizer can still be used
+  options.speaker_id = 0;
+  ASSERT_EQ(piper_synthesize_start(synth, "Це є тест.", &options), PIPER_OK);
+  EXPECT_EQ(piper_synthesize_next(synth, &chunk), PIPER_DONE);
+  EXPECT_GT(chunk.num_samples, 0);
   piper_free(synth);
 }
 

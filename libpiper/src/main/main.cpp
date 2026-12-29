@@ -98,9 +98,7 @@ auto main(int argc, char *argv[]) -> int {
     }
     piper = piper_create_with_options(&create_opts);
     if (!piper) {
-      // Fallback to legacy for compatibility
-      piper = piper_create(model_path_str.c_str(), config_path_str.c_str(),
-                           espeak_path_str.c_str());
+      throw std::runtime_error("Could not load Piper voice");
     }
 
     piper_synthesize_options options;
