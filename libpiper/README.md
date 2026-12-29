@@ -33,6 +33,8 @@ To use `libpiper`, you will need to:
 * Link to the `libonnxruntime` library (`install/lib/`)
 * Provide `piper_create` with the path to espeak-ng's data (`install/share/espeak-ng-data/`)
 
+`libpiper` can use voices whose config has `phoneme_type` `espeak` (the default), `text`, `pinyin` or `japanese`. The Hebrew, Lithuanian and Thai voices and the isiXhosa, Sesotho and Setswana voices need the Python package: `piper_create` returns `NULL` for them.
+
 On Windows, the installed CLI and runtime DLLs are in `install/bin/`.
 The CLI also has a copy of `espeak-ng-data` next to its executable, so it can
 find its data without depending on the original build directory. The data in
