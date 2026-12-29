@@ -156,6 +156,10 @@ auto piper_create_with_options(const piper_create_options *options)
   if (config.contains("phoneme_type")) {
     phoneme_type = config["phoneme_type"].get<PhonemeType>();
   }
+  if (phoneme_type == PhonemeType::Invalid) {
+    // For example "thai", which only the Python package can phonemize
+    return nullptr;
+  }
 
   if (phoneme_type == PhonemeType::Espeak &&
       espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, final_espeak_data_path,

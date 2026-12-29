@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -246,6 +247,23 @@ TEST_F(PiperTest, EmptyText) {
   ASSERT_EQ(chunk.num_samples, 0);
   ASSERT_TRUE(chunk.is_last);
 
+  piper_free(synth);
+}
+
+// Voices for phonemizers that libpiper does not have must not be read as text
+TEST_F(PiperTest, CreateUnsupportedPhonemeType) {
+  std::ifstream config_stream(assets->configPath());
+  auto config = nlohmann::json::parse(config_stream);
+  config["phoneme_type"] = "thai";
+
+  auto config_path =
+      std::filesystem::temp_directory_path() / "piper_test_phoneme_type.json";
+  std::ofstream(config_path) << config;
+  piper_synthesizer *synth = piper_create(
+      assets->modelPath().string().c_str(), config_path.string().c_str(),
+      PiperTestAssets::espeakDataPath().string().c_str());
+  std::filesystem::remove(config_path);
+  EXPECT_EQ(synth, nullptr);
   piper_free(synth);
 }
 

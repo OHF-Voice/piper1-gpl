@@ -263,7 +263,8 @@ static inline void piper_init_create_options(piper_create_options *opts) {
  * \param options creation options, must have struct_size set.
  *
  * \return a Piper text-to-speech synthesizer for the voice model, or NULL on
- * failure.
+ * failure, for example if the voice needs a phonemizer that only the Python
+ * package has.
  */
 EXPORT_SYMBOL
 piper_synthesizer *

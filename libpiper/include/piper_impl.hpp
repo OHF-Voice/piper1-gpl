@@ -71,9 +71,10 @@ enum class PhonemeType {
   Japanese,
 };
 
+// The first entry is what an unknown value reads as
 NLOHMANN_JSON_SERIALIZE_ENUM(PhonemeType,
                              {
-                                 {PhonemeType::Text, nullptr},
+                                 {PhonemeType::Invalid, nullptr},
                                  {PhonemeType::Espeak, "espeak"},
                                  {PhonemeType::Text, "text"},
                                  {PhonemeType::Pinyin, "pinyin"},
