@@ -82,10 +82,12 @@ _THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 _SARA_AM = re.compile("ํ([่-๋]?)า")
 
 # Thousands separators inside a number, so 1,250 expands as one number.
-_GROUPED_NUMBER = re.compile(r"(?<=\d),(?=\d{3}\b)")
+_GROUPED_NUMBER = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 # The leading minus only counts at a word boundary, so the hyphen in a compound
-# like โควิด-19 stays a hyphen instead of turning the number negative.
-_NUMBER = re.compile(r"(?<!\w)-?\d+(?:\.\d+)?")
+# like โควิด-19 stays a hyphen instead of turning the number negative. The number
+# itself needs no boundary: Thai writes it right after a word (ห้อง5). The Thai
+# range is there because \w leaves out vowel signs and tone marks (ที่-5).
+_NUMBER = re.compile(r"(?:(?<![\wก-๎])-)?\d+(?:\.\d+)?")
 _BAHT = re.compile(r"฿\s*(-?\d+(?:\.\d+)?)")
 _PERCENT = re.compile(r"(-?\d+(?:\.\d+)?)\s*%")
 
