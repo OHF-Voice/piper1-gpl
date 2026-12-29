@@ -1,14 +1,21 @@
 """Tests for Chinese phonemization."""
 
+import io
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import patch
+from urllib.error import ContentTooShortError
 
 import pytest
 
+from piper_tts import download_voices
+
 if TYPE_CHECKING:
     # Real names for type checking, which doesn't need the deps installed.
+    from piper_tts import phonemize_chinese
     from piper_tts.phonemize_chinese import ChinesePhonemizer, phonemes_to_ids
 else:
     # Chinese phonemization requires the optional [zh] dependencies (g2pW, ...).
@@ -215,6 +222,38 @@ def test_uppercase_letters(phonemizer: ChinesePhonemizer) -> None:
     """Phoneme ids only exist for lowercase letters, so capitals are lowercased."""
     assert phonemizer.phonemize("Let us pass on.") == [list("let us pass on.")]
     assert phonemizer.phonemize("密码是ABC。") == phonemizer.phonemize("密码是abc。")
+
+
+def test_interrupted_model_download(tmp_path: Path) -> None:
+    """A model cut short by a dropped connection must not count as downloaded."""
+    files = {"g2pw.onnx": bytes(range(256)) * 100, "config.py": b"window_size = 32"}
+    archive = io.BytesIO()
+    with tarfile.open(fileobj=archive, mode="w:gz", compresslevel=0) as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+
+    def respond(data: bytes) -> io.BytesIO:
+        response = io.BytesIO(data)
+        setattr(response, "headers", {"Content-Length": str(len(archive.getvalue()))})
+        return response
+
+    model_dir = tmp_path / "g2pW"
+    with patch.object(download_voices, "urlopen") as urlopen:
+        urlopen.return_value = respond(archive.getvalue()[:10000])
+        with pytest.raises(ContentTooShortError):
+            phonemize_chinese.download_model(model_dir)
+
+        assert not list(model_dir.iterdir())
+
+        # The next start downloads again, and the one after uses that model
+        urlopen.return_value = respond(archive.getvalue())
+        phonemize_chinese.download_model(model_dir)
+        phonemize_chinese.download_model(model_dir)
+        assert urlopen.call_count == 2
+
+    assert {path.name: path.read_bytes() for path in model_dir.iterdir()} == files
 
 
 def test_works_without_torch() -> None:

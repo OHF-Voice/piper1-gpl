@@ -10,12 +10,13 @@ import re
 import tarfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional, Union
-from urllib.request import urlopen
 
 from unicode_rbnf import RbnfEngine
 
 from .const import BOS, EOS, PAD
+from .download_voices import _download_file
 from .g2pw_onnx import G2PWOnnxConverter
 from .phoneme_ids import DEFAULT_PHONEME_ID_MAP
 
@@ -392,6 +393,14 @@ def download_model(model_dir: Union[str, Path]) -> None:
 
     _LOGGER.info("Downloading g2pW model from '%s' to '%s'", G2PW_URL, model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
-    with urlopen(G2PW_URL) as response:
-        with tarfile.open(fileobj=response, mode="r|gz") as tar:
-            tar.extractall(path=model_dir)
+    with TemporaryDirectory(prefix=".g2pw-download-", dir=model_dir) as temp_dir_str:
+        archive_path = Path(temp_dir_str) / "g2pw.tar.gz"
+        _download_file(G2PW_URL, archive_path)
+
+        extract_dir = Path(temp_dir_str) / "g2pW"
+        with tarfile.open(archive_path, mode="r:gz") as tar:
+            tar.extractall(path=extract_dir)
+
+        # The model marks the download as complete, so it is moved last.
+        for path in sorted(extract_dir.iterdir(), key=lambda p: p.name == "g2pw.onnx"):
+            path.replace(model_dir / path.name)
