@@ -240,6 +240,18 @@ def test_synthesize() -> None:
         assert not any(chunk.audio_int16_bytes)
 
 
+@pytest.mark.parametrize("sign", [-1.0, 1.0])
+def test_normalize_audio_peak(sign: float) -> None:
+    """Normalize by the largest magnitude regardless of its sign."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    samples = np.array([-0.25, 0.5], dtype=np.float32) * sign
+    samples.setflags(write=False)
+    with patch.object(voice, "phoneme_ids_to_audio", return_value=samples):
+        chunk = next(voice.synthesize("Test."))
+
+    np.testing.assert_array_equal(chunk.audio_float_array, samples * 2)
+
+
 def test_pcm_conversion_preserves_float_samples() -> None:
     """Clip the scaled samples without changing the source audio."""
     samples = np.array([-1.5, -1, -0.5, 0, 0.5, 1, 1.5], dtype=np.float32)
