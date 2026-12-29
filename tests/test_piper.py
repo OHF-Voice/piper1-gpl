@@ -216,6 +216,15 @@ def test_language_switch_flags_removed() -> None:
     assert phonemes == [["t", "ˈ", "ɛ", "s", "t"]]
 
 
+@pytest.mark.parametrize("broken_char", ["\0", "\ud83d", "\udce9"])
+def test_broken_characters_are_dropped(broken_char: str) -> None:
+    """A NUL or half of a surrogate pair must not cost the rest of the text."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    assert voice.phonemize(f"Test 1{broken_char}. Test 2.") == voice.phonemize(
+        "Test 1 . Test 2."
+    )
+
+
 def test_synthesize() -> None:
     """Test streaming text to audio synthesis."""
     voice = PiperVoice.load(_TEST_VOICE)

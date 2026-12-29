@@ -34,6 +34,10 @@ _DEFAULT_SYNTHESIS_CONFIG = SynthesisConfig()
 _MAX_WAV_VALUE = 32767.0
 _PHONEME_BLOCK_PATTERN = re.compile(r"(\[\[.*?\]\])")
 
+# A NUL, or half of a surrogate pair: an emoji cut in two by a JSON client, or a
+# command-line argument that is not UTF-8. The phonemizers fail on both.
+_BROKEN_CHARS_PATTERN = re.compile("[\0\ud800-\udfff]")
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -296,6 +300,8 @@ class PiperVoice:
         :return: List of phonemes for each sentence.
         """
         global _ESPEAK_PHONEMIZER
+
+        text = _BROKEN_CHARS_PATTERN.sub(" ", text)
 
         if self.config.phoneme_type == PhonemeType.TEXT:
             # Phonemes = codepoints
