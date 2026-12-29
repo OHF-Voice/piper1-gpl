@@ -84,7 +84,7 @@ int main() {
 
 ## Streaming
 
-`piper_synthesize_next` returns one chunk of audio per sentence. To get audio before the whole sentence is synthesized, split the voice into an encoder and a decoder (see [STREAMING.md](../docs/STREAMING.md)):
+`piper_synthesize_next` returns one chunk of audio per sentence. A sentence of more than 800 phonemes (about 40 seconds of speech) is returned as several chunks, cut after a comma or a word, because the model's memory use grows with the length of the sentence. To get audio before the whole sentence is synthesized, split the voice into an encoder and a decoder (see [STREAMING.md](../docs/STREAMING.md)):
 
 ``` sh
 python3 -m piper_tts.split_voice_for_streaming /path/to/voice.onnx

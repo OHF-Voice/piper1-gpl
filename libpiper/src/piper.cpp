@@ -48,6 +48,11 @@ static const int64_t STREAM_MAX_CHUNK_FRAMES = 256;
 static const double STREAM_BUFFER_SHARE = 0.5;
 static const int MAX_INTRA_OP_THREADS = 4;
 
+// The model needs about 1 GB of memory per minute of speech in a sentence, and
+// text without sentence ends is one sentence. A longer sentence is synthesized
+// in parts of about this many phonemes at most (some 40 seconds of speech).
+static const std::size_t MAX_SENTENCE_PHONEMES = 800;
+
 static auto default_intra_op_threads() -> int {
   int cores = 0;
 #ifdef __APPLE__
@@ -471,6 +476,78 @@ auto piper_default_synthesize_options(piper_synthesizer *synth)
   return options;
 }
 
+// Queue the codepoints and ids of one espeak/text sentence, in parts if it is
+// longer than MAX_SENTENCE_PHONEMES. Parts end at a space, if possible one
+// after a comma, colon or semicolon, so codepoints that belong together stay
+// together and a sentence without spaces stays whole.
+static void queue_sentence(struct piper_synthesizer *synth,
+                           std::vector<Phoneme> codepoints,
+                           std::vector<PhonemeId> ids) {
+  // BOS and each phoneme take 3 codepoints (the last is a separator) and 2 ids
+  // (the last is a pad). EOS takes 2 codepoints and 1 id.
+  const std::size_t num_phonemes = (ids.size() - 3) / 2;
+  if (num_phonemes <= MAX_SENTENCE_PHONEMES) {
+    synth->phoneme_id_queue.emplace(std::move(codepoints), std::move(ids));
+    return;
+  }
+
+  auto phoneme_before = [&](std::size_t end) { return codepoints[end * 3]; };
+  auto is_word_end = [&](std::size_t end) {
+    return phoneme_before(end) == U' ';
+  };
+  auto is_clause_end = [&](std::size_t end) {
+    const Phoneme mark = phoneme_before(end - 1);
+    return is_word_end(end) && (mark == U',' || mark == U':' || mark == U';');
+  };
+  auto find_part_end = [&](std::size_t begin) {
+    const std::size_t remaining = num_phonemes - begin;
+    if (remaining <= MAX_SENTENCE_PHONEMES) {
+      return num_phonemes;
+    }
+    // Aim for parts of similar size, so the last one is not a stray word
+    const std::size_t num_parts = ((remaining - 1) / MAX_SENTENCE_PHONEMES) + 1;
+    const std::size_t target = begin + (remaining / num_parts);
+    const std::size_t min_end = begin + (remaining / num_parts / 2);
+    for (std::size_t end = target; end > min_end; end--) {
+      if (is_clause_end(end)) {
+        return end;
+      }
+    }
+    for (std::size_t end = target; end > min_end; end--) {
+      if (is_word_end(end)) {
+        return end;
+      }
+    }
+    for (std::size_t end = target + 1; end < num_phonemes; end++) {
+      if (is_word_end(end)) {
+        return end;
+      }
+    }
+    return num_phonemes;
+  };
+
+  for (std::size_t begin = 0; begin < num_phonemes;) {
+    const std::size_t end = find_part_end(begin);
+
+    std::vector<Phoneme> part_codepoints(codepoints.begin(),
+                                         codepoints.begin() + 3);
+    part_codepoints.insert(part_codepoints.end(),
+                           codepoints.begin() + 3 + (begin * 3),
+                           codepoints.begin() + 3 + (end * 3));
+    part_codepoints.insert(part_codepoints.end(), codepoints.end() - 2,
+                           codepoints.end());
+
+    std::vector<PhonemeId> part_ids(ids.begin(), ids.begin() + 2);
+    part_ids.insert(part_ids.end(), ids.begin() + 2 + (begin * 2),
+                    ids.begin() + 2 + (end * 2));
+    part_ids.push_back(ids.back());
+
+    synth->phoneme_id_queue.emplace(std::move(part_codepoints),
+                                    std::move(part_ids));
+    begin = end;
+  }
+}
+
 // helper for pinyin fake codepoints
 static Phoneme
 fake_cp_for_pinyin(const std::string &s,
@@ -842,8 +919,8 @@ auto piper_synthesize_start(struct piper_synthesizer *synth, const char *text,
     // Each queued sentence owns its own codepoints and ids. Both vectors
     // must start empty for the next sentence, or later chunks would carry
     // every earlier sentence's codepoints.
-    synth->phoneme_id_queue.emplace(std::move(sentence_codepoints),
-                                    std::move(sentence_ids));
+    queue_sentence(synth, std::move(sentence_codepoints),
+                   std::move(sentence_ids));
     sentence_codepoints.clear();
     sentence_ids.clear();
   }
