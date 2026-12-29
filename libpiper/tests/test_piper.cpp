@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -160,6 +161,32 @@ TEST_F(PiperTest, CustomSynthesizeOptions) {
   ASSERT_EQ(result, PIPER_DONE);
   ASSERT_GT(chunk.num_samples, 0);
 
+  piper_free(synth);
+}
+
+TEST_F(PiperTest, HopLengthFromConfig) {
+  std::ifstream config_stream(assets->configPath());
+  auto config = nlohmann::json::parse(config_stream);
+  ASSERT_FALSE(config.contains("hop_length"));
+  config["hop_length"] = 512;
+
+  auto config_path =
+      std::filesystem::temp_directory_path() / "piper_test_hop_length.json";
+  std::ofstream(config_path) << config;
+  piper_synthesizer *synth = piper_create(
+      assets->modelPath().string().c_str(), config_path.string().c_str(),
+      PiperTestAssets::espeakDataPath().string().c_str());
+  std::filesystem::remove(config_path);
+  ASSERT_NE(synth, nullptr);
+  EXPECT_EQ(synth->hop_length, 512);
+  piper_free(synth);
+
+  // Older voice configs don't have it
+  synth = piper_create(assets->modelPath().string().c_str(),
+                       assets->configPath().string().c_str(),
+                       PiperTestAssets::espeakDataPath().string().c_str());
+  ASSERT_NE(synth, nullptr);
+  EXPECT_EQ(synth->hop_length, 256);
   piper_free(synth);
 }
 

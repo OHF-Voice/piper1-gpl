@@ -182,6 +182,10 @@ auto piper_create_with_options(const piper_create_options *options)
     }
   }
 
+  if (config.contains("hop_length")) {
+    synth->hop_length = config["hop_length"].get<int>();
+  }
+
   if (phoneme_type == PhonemeType::Pinyin) {
     // pinyin_id_map : string -> ids
     if (config.contains("phoneme_id_map")) {
