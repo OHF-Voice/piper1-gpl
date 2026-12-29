@@ -89,7 +89,10 @@ LENGTH = "ː"
 CONSONANT_MODIFIERS = "ʲʷʰ̩"
 
 _LT_LETTERS = "a-zA-ZąčęėįšųūžĄČĘĖĮŠŲŪŽ"
-_WORD_CLEAN = re.compile(f"[^{_LT_LETTERS}0-9]")
+# Part of a number (3,14), range (2020-2024), time (10:30) or date. It stays in
+# the word, because espeak-ng reads the digits as one number without it.
+_NUMBER_SEPARATOR = r"(?<=[0-9])[.,:/\u2013-](?=[0-9])"
+_WORD_CLEAN = re.compile(f"(?!{_NUMBER_SEPARATOR})[^{_LT_LETTERS}0-9]")
 
 # Words are phonemized one at a time (dictionary lookup and the per-word cache
 # need that), so espeak-ng never sees a clause and its own punctuation handling
@@ -366,7 +369,9 @@ class LithuanianPhonemizer:
         words = [_WORD_CLEAN.sub("", t) for t in tokens]
         for i, token in enumerate(tokens):
             word = words[i]
-            punct = "".join(c for c in token if c in _KEEP_PUNCT)
+            punct = "".join(
+                c for c in re.sub(_NUMBER_SEPARATOR, "", token) if c in _KEEP_PUNCT
+            )
             if not word:
                 if punct and pieces:
                     pieces[-1] += punct
