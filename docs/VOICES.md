@@ -11,6 +11,7 @@ Supported languages:
 * অসমীয়া, India (Assamese, as_IN)
 * български, Bulgaria (Bulgarian, bg_BG)
 * বাংলা, Bangladesh (Bengali, bn_BD)
+* বাংলা, India (Bengali, bn_IN)
 * Català, Spain (Catalan, ca_ES)
 * Čeština, Czech Republic (Czech, cs_CZ)
 * Cymraeg, Great Britain (Welsh, cy_GB)

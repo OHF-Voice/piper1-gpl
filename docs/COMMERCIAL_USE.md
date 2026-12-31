@@ -41,10 +41,11 @@ it says "Finetuned from U.S. English lessac voice", download the voice again.
 
 [rdh][rdh] is a Flemish (nl_BE) male voice, trained from scratch on CC0
 recordings. Apart from `ar_JO-clartts-medium`, `as_IN-rasa_male-medium`,
-`en_GB-northern_english_male-medium`, `en_US-sam-medium`,
-`eu_ES-antton-medium`, `or_IN-rasa_male-medium` and `pt_BR-edresson-medium`,
-these voices' own datasets are CC0 or public domain as well, so nothing in the
-chain asks anything of you.
+`bn_IN-rasa_male-medium`, `en_GB-northern_english_male-medium`,
+`en_US-sam-medium`, `eu_ES-antton-medium`, `hi_IN-rasa_male-medium`,
+`or_IN-rasa_male-medium` and `pt_BR-edresson-medium`, these voices' own
+datasets are CC0 or public domain as well, so nothing in the chain asks
+anything of you.
 
 | Voice | Dataset license |
 | ----- | --------------- |
@@ -52,6 +53,7 @@ chain asks anything of you.
 | `ar_JO-clartts-medium` | CC BY 4.0 |
 | `as_IN-rasa_male-medium` | CC BY 4.0. Needs Piper 1.9.3 or higher |
 | `bg_BG-dimitar-medium` | CC0 |
+| `bn_IN-rasa_male-medium` | CC BY 4.0. Needs Piper 1.9.3 or higher |
 | `de_DE-thorsten-medium` | CC0 |
 | `de_DE-thorsten_emotional-medium` | CC0. 8 emotions as speakers, fine-tuned from `de_DE-thorsten-medium` |
 | `en_GB-northern_english_male-medium` | CC BY-SA 4.0 |
@@ -63,6 +65,7 @@ chain asks anything of you.
 | `eu_ES-antton-medium` | CC BY 4.0, synthetic recordings ([see below](#synthetic-recordings)) |
 | `fi_FI-harri-medium` | CC0 |
 | `fr_FR-gilles-medium` | CC0. Replaces `fr_FR-gilles-low` |
+| `hi_IN-rasa_male-medium` | CC BY 4.0 |
 | `hu_HU-imre-medium` | CC0 |
 | `ja_JP-kokoro-medium` | Public domain (LibriVox readings). Needs Piper 1.7.0 or higher |
 | `ne_NP-chitwan-medium` | CC0 |
@@ -97,6 +100,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `af_ZA-google-medium` | CC BY-SA 4.0 | 9 speakers |
 | `as_IN-rasa_female-medium` | CC BY 4.0 | Needs Piper 1.9.3 or higher |
 | `bn_BD-google-medium` | CC BY-SA 4.0, plus the [CMU Indic license][cmu] for speaker `rm` | 16 speakers. The CMU license asks you to keep its copyright notice, which is in the `MODEL_CARD` |
+| `bn_IN-rasa_female-medium` | CC BY 4.0 | Needs Piper 1.9.3 or higher |
 | `ca_ES-upc_ona-medium` | CC BY-SA 3.0 ES | `ca_ES-upc_ona-x_low` is trained from scratch |
 | `cs_CZ-jirka-medium` | CC0 | `cs_CZ-jirka-low` still descends from lessac |
 | `cy_GB-bu_tts-medium` | CC0 | 7 speakers |
@@ -115,6 +119,7 @@ requirement for Hi-Fi TTS, in addition to whatever its own dataset asks for.
 | `fr_FR-siwis-medium` | CC BY 4.0 | |
 | `fr_FR-upmc-medium` | CC BY-SA 4.0 | 2 speakers |
 | `gu_IN-google-medium` | CC BY-SA 4.0 | 35 speakers |
+| `hi_IN-rasa_female-medium` | CC BY 4.0 | |
 | `hu_HU-anna-medium` | CC0 | |
 | `hu_HU-berta-medium` | CC0 | |
 | `is_IS-talromur-medium` | CC BY 4.0 | 4 speakers |
