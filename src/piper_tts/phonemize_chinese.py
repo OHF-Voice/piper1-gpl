@@ -9,6 +9,7 @@ import logging
 import re
 import tarfile
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Optional, Union
 from urllib.request import urlopen
@@ -199,6 +200,12 @@ PERCENT_PATTERN = re.compile(
     r"(?P<num>-?\d+(?:\.\d+)?|[零〇一二三四五六七八九十百千万亿两点]+)\s*(?:%|％)"
 )
 
+# Complete calendar dates only. Leave longer hyphenated codes to HYPHEN_PATTERN.
+DATE_PATTERN = re.compile(
+    r"(?<![\d.A-Za-z-])(\d{4})"
+    r"(?:-(\d{2})-(\d{2})(?![\dA-Za-z-]|\.\d)|年(\d{1,2})月(\d{1,2})日)"
+)
+
 # A hyphen between two numbers or after a Latin letter: 3-5天, 5%-10%, A-1.
 # It is not a minus sign, so it becomes a dash (a short pause).
 HYPHEN_PATTERN = re.compile(r"(?<=[0-9A-Za-z%％℃])-(?=-?\d)")
@@ -261,7 +268,20 @@ class ChinesePhonemizer:
         return all_phonemes
 
     def _numbers_to_words(self, text: str) -> str:
-        # TODO: dates/times/ordinals
+        # TODO: times/ordinals
+
+        def replace_date(m: re.Match) -> str:
+            year, iso_month, iso_day, month, day = m.groups()
+            try:
+                parsed = date(int(year), int(iso_month or month), int(iso_day or day))
+            except ValueError:
+                return m.group(0)
+
+            # Read the year digit by digit, unlike the month and day.
+            year_words = "".join("零一二三四五六七八九"[int(d)] for d in year)
+            return f"{year_words}年{parsed.month}月{parsed.day}日"
+
+        text = DATE_PATTERN.sub(replace_date, text)
 
         # Normalize a fullwidth decimal point before matching units.
         text = re.sub(r"(?<=\d)．(?=\d)", ".", text)
