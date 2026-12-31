@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for rule-table phonemization (phoneme_type "rules"): xh, st, tn."""
+"""Tests for rule-table phonemization (phoneme_type "rules"): xh, st, tn, gl."""
 
 import json
 import unicodedata
@@ -19,7 +19,7 @@ from piper_tts.phonemize_rules import (
 )
 from piper_tts.voice import PiperVoice
 
-SHIPPED = ["st", "tn", "xh"]
+SHIPPED = ["gl", "st", "tn", "xh"]
 
 
 def _words(language: str, text: str) -> str:
@@ -192,6 +192,129 @@ def test_setswana_has_no_letters_espeak_breaks() -> None:
 
 
 # -----------------------------------------------------------------------------
+# Galician
+# -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("word", "ipa"),
+    [
+        # stress: written accent, else penultimate after a vowel, -n, -s,
+        # else last syllable (including final falling diphthongs)
+        ("casa", "kˈasa"),
+        ("cantan", "kˈantaŋ"),
+        ("casas", "kˈasas"),
+        ("cantar", "kantˈaɾ"),
+        ("rapaz", "rapˈaθ"),
+        ("azul", "aθˈul"),
+        ("falou", "falˈow"),
+        ("partiu", "paɾtˈiw"),
+        ("papeis", "papˈejs"),
+        ("caqui", "kˈaki"),  # qu + i is not a diphthong
+        ("árbore", "ˈaɾboɾe"),
+        ("lóxico", "lˈɔʃiko"),
+        ("mañá", "maɲˈa"),
+        ("pan", "pˈaŋ"),  # monosyllables are stressed
+        # c z distinción, qu gu gü
+        ("cinco", "θˈiŋko"),
+        ("cazar", "kaθˈaɾ"),
+        ("quen", "kˈeŋ"),
+        ("guerra", "ɡˈera"),
+        ("chegues", "tʃˈeɡes"),
+        ("lingua", "lˈiŋɡwa"),
+        ("agudo", "aɡˈudo"),
+        ("pingüino", "piŋɡwˈino"),
+        # x ch ll ñ nh h
+        ("xente", "ʃˈente"),
+        ("chave", "tʃˈabe"),
+        ("muller", "muʎˈeɾ"),
+        ("viño", "bˈiɲo"),
+        ("unha", "ˈuŋa"),
+        ("algunha", "alɡˈuŋa"),
+        ("inhumano", "inumˈano"),  # n + silent h
+        ("hoxe", "ˈoʃe"),
+        # learned x
+        ("exame", "eksˈame"),
+        ("exemplo", "eʃˈemplo"),
+        ("texto", "tˈeksto"),
+        ("taxi", "tˈaksi"),
+        ("taxa", "tˈaʃa"),
+        ("sexo", "sˈekso"),
+        ("sexa", "sˈeʃa"),
+        ("tórax", "tˈɔɾaks"),
+        # r and rr
+        ("rosa", "rˈosa"),
+        ("carro", "kˈaro"),
+        ("honra", "ˈonra"),
+        ("caro", "kˈaɾo"),
+        # nasals
+        ("banco", "bˈaŋko"),
+        ("inverno", "imbˈeɾno"),
+        ("ancho", "ˈantʃo"),
+        ("ignorancia", "iŋnoɾˈanθja"),
+        # glides and hiatus
+        ("auga", "ˈawɡa"),
+        ("moito", "mˈojto"),
+        ("cuidar", "kujdˈaɾ"),
+        ("historia", "istˈoɾja"),
+        ("Galicia", "ɡalˈiθja"),
+        ("cuarto", "kwˈaɾto"),
+        ("nación", "naθjˈoŋ"),
+        ("maio", "mˈajo"),
+        ("día", "dˈia"),
+        ("rúa", "rˈua"),
+        ("país", "paˈis"),
+        ("ruído", "ruˈido"),
+        ("persoas", "peɾsˈoas"),
+        # accented mid vowels are open, except -és and before a nasal coda
+        ("café", "kafˈɛ"),
+        ("nós", "nˈɔs"),
+        ("inglés", "iŋɡlˈes"),
+        ("cómpre", "kˈompɾe"),
+    ],
+)
+def test_galician_words(word: str, ipa: str) -> None:
+    assert RulesPhonemizer("gl").phonemize_word(word) == unicodedata.normalize(
+        "NFD", ipa
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "ipa"),
+    [
+        ("O ceo non está claro hoxe.", "o θˈeo nˈoŋ estˈa klˈaɾo ˈoʃe."),
+        (
+            "Unha das mulleres colleu algunha flor.",
+            "ˈuŋa das muʎˈeɾes koʎˈew alɡˈuŋa flˈoɾ.",
+        ),
+        (
+            "Onte merquei cinco quilos de cereixas na praza.",
+            "ˈonte meɾkˈej θˈiŋko kˈilos de θeɾˈejʃas na pɾˈaθa.",
+        ),
+        ("Chámame cando chegues á casa.", "tʃˈamame kˈando tʃˈeɡes ˈa kˈasa."),
+        (
+            "A lingua galega é a lingua propia de Galicia.",
+            "a lˈiŋɡwa ɡalˈeɡa ˈɛ a lˈiŋɡwa pɾˈopja de ɡalˈiθja.",
+        ),
+    ],
+)
+def test_galician_sentences(text: str, ipa: str) -> None:
+    """Articles, contractions, prepositions and clitics are unstressed."""
+    assert _words("gl", text) == unicodedata.normalize("NFD", ipa)
+
+
+def test_galician_hyphenated_clitic() -> None:
+    assert _words("gl", "cantámo-lo") == "kantˈamolo"
+
+
+def test_galician_has_no_digraph_or_tie_bar_symbols() -> None:
+    """ch is two symbols, as espeak-ng writes affricates."""
+    phonemes = RulesPhonemizer("gl").phonemize("Chove moito.")[0]
+    assert phonemes[:2] == ["t", "ʃ"]
+    assert all(phoneme in DEFAULT_PHONEME_ID_MAP for phoneme in phonemes)
+
+
+# -----------------------------------------------------------------------------
 # Text handling
 # -----------------------------------------------------------------------------
 
@@ -282,6 +405,53 @@ def test_tone_digits_are_thai_convention() -> None:
         "\u0301": "4",
         "\u030c": "5",
     }
+
+
+def test_stress(tmp_path: Path) -> None:
+    """Accent wins, then the first matching rule, then the default; ˈ goes
+    before the vowel, glides are not syllables, function words get none."""
+    table = {
+        "language": "zz",
+        "graphemes": {c: c for c in "abkimnstuo"},
+        "rules": [{"grapheme": "u", "right": "[ao]", "ipa": "w"}],
+        "stress": {
+            "vowels": "aiuo",
+            "accents": ["\u0301"],
+            "rules": [{"word": "[aiou]s?$", "syllable": -2}],
+            "default": -1,
+            "unstressed": ["na"],
+        },
+    }
+    phonemizer = RulesPhonemizer(_write_table(tmp_path, table))
+    assert phonemizer.phonemize_word("kasa") == "kˈasa"
+    assert phonemizer.phonemize_word("kasam") == "kasˈam"
+    assert phonemizer.phonemize_word("ka\u0301sasa") == "kˈasasa"
+    assert phonemizer.phonemize_word("kuato") == "kwˈato"  # w is no syllable
+    assert phonemizer.phonemize_word("sa") == "sˈa"  # past the edge: first
+    assert phonemizer.phonemize_word("Na") == "na"
+    assert phonemizer.phonemize_word("st") == "st"
+    assert "ˈ" in RuleTable.load(_write_table(tmp_path, table)).symbols()
+
+
+def test_stress_counts_from_the_start(tmp_path: Path) -> None:
+    table = {
+        "language": "zz",
+        "graphemes": {"k": "k", "a": "a"},
+        "stress": {"vowels": "a", "default": 1, "mark": "ˌ"},
+    }
+    assert RulesPhonemizer(_write_table(tmp_path, table)).phonemize_word("kaka") == (
+        "kˌaka"
+    )
+
+
+def test_stress_syllable_zero_is_an_error(tmp_path: Path) -> None:
+    table = {
+        "language": "zz",
+        "graphemes": {"a": "a"},
+        "stress": {"vowels": "a", "default": 0},
+    }
+    with pytest.raises(ValueError, match="non-zero"):
+        RulesPhonemizer(_write_table(tmp_path, table))
 
 
 def test_lexicon_overrides_rules(tmp_path: Path) -> None:

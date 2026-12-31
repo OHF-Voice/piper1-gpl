@@ -1,4 +1,4 @@
-xh.json, st.json, tn.json - grapheme rule tables for piper.phonemize_rules
+xh.json, st.json, tn.json, gl.json - grapheme rule tables for piper.phonemize_rules
 (phoneme_type "rules"). Each file lists its own notes.
 
 The grapheme and context-rule choices were copied and adapted from:
@@ -28,3 +28,50 @@ third_party/nchlt_inlang) for 14,999 words once notational differences are
 normalized (ŋ written n before velars and clicks, rh written r, doubled letters
 collapsed). The one difference is the loanword "apreli", which NCHLT gives an
 aspirated p.
+
+
+gl.json (Galician)
+------------------
+
+Copied and adapted from:
+
+  orthography2ipa (Apache-2.0)        https://github.com/TigreGotico/orthography2ipa
+      orthography2ipa/data/gl-ES.json (graphemes, positional rules, stress
+      endings and the list of unstressed words) and
+      orthography2ipa/data/gold/conventions/gl-ES.md (rhotics, final and
+      nh velar nasal, glides and diphthongs, learned x, no ɔ before a nasal
+      coda), commit aba17a0de3edfeb5c81a17551f28e49bffabe0c4
+  Epitran (MIT)                        https://github.com/dmort27/epitran
+      epitran/data/map/glg-Latn.csv and epitran/data/pre/glg-Latn.txt
+      (gu/gü/qu, diphthong glides), commit
+      c86944de43dd8277fe2a5d832389d8ed58d75fd8
+
+The choices follow the descriptions those files cite: the RAG/ILG "Normas
+ortográficas e morfolóxicas do idioma galego" (2003, rev. 2012; accentuation
+chapter for the stress rules) and X. L. Regueira, "Galician", Journal of the
+International Phonetic Association 26(2), 1996. orthography2ipa
+says its stress rules follow the Cotovía TTS front end (GTM, Universidade de
+Vigo; GPL); Cotovía itself was not consulted or copied.
+
+Changes made: one phoneme per spelling (stops b d ɡ instead of the
+approximants β ð ɣ, which depend on the previous word; nasal assimilation only
+inside words); accented é ó written open, unaccented e o close; stems where
+learned x is ks; Spanish values for the loanword letters j, g before e i, y;
+stress written before the stressed vowel as espeak-ng does, with the new
+"stress" section of the table format.
+
+Validation (not shipped): compared with the Galician IPA in English
+Wiktionary (kaikki.org extract, 2026-12-30, CC BY-SA), phonemic forms tagged
+"standard", without reintegrationist spellings and with ɟ read as ʎ: of 1,530
+words, 98.4% get the same stressed syllable, 97.2% the same phonemes and
+stress once e/ɛ and o/ɔ are merged, and 82.0% match exactly. On 180 common
+words (both tagged and untagged Wiktionary forms) the figures are 98.3%,
+95.6% and 81.7%. Nearly all exact-match failures are the open/closed quality
+of stressed e and o, which the spelling does not show; most of the rest are
+pretonic i/u + vowel that Wiktionary gives as hiatus (actual, gradual,
+crianza, biográfico) and Wiktionary notation (ː, ʊ, ɐ).
+The untagged, hand-written Wiktionary transcriptions (7,988 words, noisier)
+give 96.6%, 92.7% and 78.4%. The 19 hand-checked sentences of
+orthography2ipa's gl-ES gold set (133 words, after reading its β ð ɣ as
+b d ɡ and allowing its cross-word nasal assimilation) match for 128 words;
+3 differ only in e/ɛ o/ɔ.

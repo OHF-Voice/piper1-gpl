@@ -359,7 +359,7 @@ class PiperVoice:
         if self.config.phoneme_type == PhonemeType.RULES:
             from .phonemize_rules import RulesPhonemizer
 
-            # Grapheme rule table; espeak.voice names the language (xh, st, tn)
+            # Grapheme rule table; espeak.voice names the language (xh, st, tn, gl)
             phonemizer = getattr(self, "_rules_phonemizer", None)
             if phonemizer is None:
                 phonemizer = RulesPhonemizer(self.config.espeak_voice)

@@ -117,6 +117,7 @@ Some languages have no usable espeak-ng voice but a regular enough spelling for 
 | `xh` | isiXhosa  | clicks ǀ ǁ ǃ in all series; no espeak-ng voice                             |
 | `st` | Sesotho   | South African orthography (`kg`, `tj`, `y`, `w`); no espeak-ng voice       |
 | `tn` | Setswana  | `š`, `tš` and optional `ê`/`ô`; espeak-ng's `tn` voice is broken (`tlh` → `K`) |
+| `gl` | Galician  | normative RAG spelling, with lexical stress; no espeak-ng voice; open/closed e o are not predicted |
 
 ``` sh
 python3 -m piper_tts.train fit \
@@ -125,7 +126,7 @@ python3 -m piper_tts.train fit \
   ...
 ```
 
-The tables live in `src/piper_tts/rules/` (see `piper_tts/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
+The tables live in `src/piper_tts/rules/` (see `piper_tts/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. The Galician table also marks lexical stress (`ˈ`), which its spelling predicts. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
 
 ### Custom Phonemes
 
