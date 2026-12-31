@@ -92,7 +92,9 @@ setup(
             "lightning>=2,<3",
             "tensorboard>=2,<3",
             "tensorboardX>=2,<3",
-            "jsonargparse[signatures]>=4.27.7",
+            # LightningCLI calls ArgumentParser.add_instantiator, removed in 5.0.
+            # Lift the cap once Lightning supports it.
+            "jsonargparse[signatures]>=4.27.7,<5",
             "onnx>=1,<2",
             "pysilero-vad>=2.1,<3",
             "cython>=3,<4",
