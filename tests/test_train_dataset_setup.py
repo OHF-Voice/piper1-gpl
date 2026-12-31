@@ -3,6 +3,7 @@
 import json
 import logging
 import types
+import wave
 
 import pytest
 
@@ -77,6 +78,53 @@ def test_prepare_data_writes_hop_length_to_config(tmp_path, monkeypatch):
 
     config = json.loads(data.config_path.read_text("utf-8"))
     assert config["hop_length"] == 512
+
+
+def _write_wav(path, num_samples=8000, sample_rate=16000):
+    wav_file: wave.Wave_write = wave.open(str(path), "wb")
+    with wav_file:
+        wav_file.setparams((1, 2, sample_rate, 0, "NONE", "NONE"))
+        wav_file.writeframes(b"\x00\x10" * num_samples)
+
+
+@pytest.mark.parametrize("suffix", CACHE_SUFFIXES)
+def test_prepare_data_resumes_after_an_interrupted_write(tmp_path, monkeypatch, suffix):
+    """A cache file that was cut off must not be taken for a finished one."""
+    data = _data_module(
+        tmp_path,
+        [("utt1", "hello")],
+        phoneme_type="text",
+        sample_rate=16000,
+        trim_silence=False,
+    )
+    _write_wav(data.audio_dir / "utt1.wav")
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+    torch_save = dataset_module.torch.save
+
+    def interrupted_save(tensor, path):
+        torch_save(tensor, path)
+        if path.name.endswith(suffix):
+            path.write_bytes(path.read_bytes()[:100])
+            raise KeyboardInterrupt
+
+    with monkeypatch.context() as context:
+        context.setattr(dataset_module.torch, "save", interrupted_save)
+        with pytest.raises(KeyboardInterrupt):
+            data.prepare_data()
+
+    data.prepare_data()
+    data.setup("fit")
+
+    cache_id = utils_module.get_cache_id(1, "hello")
+    assert {path.name for path in data.cache_dir.iterdir()} == {
+        "phoneme_counts.json",
+        *(f"{cache_id}.{s}" for s in ("txt", "phonemes.txt", *CACHE_SUFFIXES)),
+    }
+    utterance = data.train_dataset[0]
+    assert utterance.text == "hello"
+    assert len(utterance.phoneme_ids) > 0
+    assert utterance.audio_norm.numel() == 8000
+    assert utterance.spec_length == 8000 // data.hop_length
 
 
 @pytest.mark.parametrize(

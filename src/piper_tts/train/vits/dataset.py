@@ -7,11 +7,14 @@ import json
 import logging
 import math
 import os
+import shutil
 import unicodedata
+import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
 import librosa
 import lightning as L
@@ -33,6 +36,25 @@ from .utils import get_cache_id
 
 _LOGGER = logging.getLogger(__name__)
 VAD_SAMPLE_RATE = 16000
+
+
+@contextmanager
+def _complete_file(path: Path) -> Iterator[Path]:
+    """Yield a temporary path to write, and move it to path once it is complete.
+
+    prepare_data never rewrites an existing cache file, so one that was cut off
+    by an interrupted write would be used as is from then on.
+    """
+    # Not a TemporaryDirectory: on Windows, files moved out of one stay private to
+    # the user, and a cache may be shared.
+    temp_dir = path.parent / f".tmp-{uuid.uuid4().hex[:8]}"
+    temp_dir.mkdir()
+    try:
+        temp_path = temp_dir / path.name
+        yield temp_path
+        temp_path.replace(path)
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 @dataclass
@@ -351,7 +373,8 @@ class VitsDataModule(L.LightningDataModule):
                 # text
                 text_path = self.cache_dir / f"{cache_id}.txt"
                 if not text_path.exists():
-                    text_path.write_text(text, encoding="utf-8")
+                    with _complete_file(text_path) as temp_path:
+                        temp_path.write_text(text, encoding="utf-8")
 
                 if self.dataset_type == DatasetType.PHONEME_IDS:
                     phoneme_ids_str = row[-1]
@@ -366,7 +389,8 @@ class VitsDataModule(L.LightningDataModule):
                     # phoneme ids
                     phoneme_ids_path = self.cache_dir / f"{cache_id}.phonemes.pt"
                     if not phoneme_ids_path.exists():
-                        torch.save(torch.LongTensor(phoneme_ids), phoneme_ids_path)
+                        with _complete_file(phoneme_ids_path) as temp_path:
+                            torch.save(torch.LongTensor(phoneme_ids), temp_path)
                         if report_prepare is None:
                             report_prepare = True
                 else:
@@ -375,11 +399,14 @@ class VitsDataModule(L.LightningDataModule):
                     phonemes_path = self.cache_dir / f"{cache_id}.phonemes.txt"
                     if not phonemes_path.exists():
                         phonemes = phonemize(text)
-                        with open(
-                            phonemes_path, "w", encoding="utf-8"
-                        ) as phonemes_file:
-                            for sentence_phonemes in phonemes:
-                                print("".join(sentence_phonemes), file=phonemes_file)
+                        with _complete_file(phonemes_path) as temp_path:
+                            with open(
+                                temp_path, "w", encoding="utf-8"
+                            ) as phonemes_file:
+                                for sentence_phonemes in phonemes:
+                                    print(
+                                        "".join(sentence_phonemes), file=phonemes_file
+                                    )
 
                         if report_prepare is None:
                             report_prepare = True
@@ -400,7 +427,8 @@ class VitsDataModule(L.LightningDataModule):
                                 )
                             )
                         )
-                        torch.save(torch.LongTensor(phoneme_ids), phoneme_ids_path)
+                        with _complete_file(phoneme_ids_path) as temp_path:
+                            torch.save(torch.LongTensor(phoneme_ids), temp_path)
                         if report_prepare is None:
                             report_prepare = True
 
@@ -425,10 +453,8 @@ class VitsDataModule(L.LightningDataModule):
                         )
 
                     audio_norm_tensor = torch.FloatTensor(audio_norm_array)
-                    torch.save(
-                        audio_norm_tensor,
-                        norm_audio_path,
-                    )
+                    with _complete_file(norm_audio_path) as temp_path:
+                        torch.save(audio_norm_tensor, temp_path)
                     if report_prepare is None:
                         report_prepare = True
 
@@ -441,17 +467,16 @@ class VitsDataModule(L.LightningDataModule):
 
                     assert audio_norm_tensor is not None
 
-                    torch.save(
-                        spectrogram_torch(
-                            y=audio_norm_tensor.unsqueeze(0),
-                            n_fft=self.filter_length,
-                            sampling_rate=self.sample_rate,
-                            hop_size=self.hop_length,
-                            win_size=self.win_length,
-                            center=False,
-                        ).squeeze(0),
-                        audio_spec_path,
-                    )
+                    audio_spec_tensor = spectrogram_torch(
+                        y=audio_norm_tensor.unsqueeze(0),
+                        n_fft=self.filter_length,
+                        sampling_rate=self.sample_rate,
+                        hop_size=self.hop_length,
+                        win_size=self.win_length,
+                        center=False,
+                    ).squeeze(0)
+                    with _complete_file(audio_spec_path) as temp_path:
+                        torch.save(audio_spec_tensor, temp_path)
                     if report_prepare is None:
                         report_prepare = True
 
