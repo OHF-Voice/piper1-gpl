@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from piper_tts.config import PhonemeType
+from piper_tts.tashkeel import TashkeelDiacritizer
 
 infer_torch = pytest.importorskip("piper_tts.train.infer_torch")
 
@@ -160,3 +161,36 @@ def test_infer_torch_default_speaker(
     )
     infer_torch.main()
     assert speakers == expected
+
+
+@pytest.mark.parametrize(
+    ("espeak_voice", "extra_args", "diacritized"),
+    [("ar", [], True), ("ar", ["--no-tashkeel"], False), ("fa", [], False)],
+)
+def test_arabic_is_diacritized_like_in_piper_voice(
+    monkeypatch, tmp_path, espeak_voice, extra_args, diacritized
+):
+    text = "ذهب الطالب إلى المدرسة"
+    phonemized = []
+
+    class Stub:
+        def phonemize(self, voice, text, **kwargs):
+            phonemized.append((voice, text))
+            return []  # no phonemes: the utterance is skipped before synthesis
+
+    monkeypatch.setattr(infer_torch, "EspeakPhonemizer", Stub)
+    monkeypatch.setattr(infer_torch, "load_vits_model", lambda path: _StubModel())
+
+    config = json.loads((_TEST_DIR / "test_voice.onnx.json").read_text("utf-8"))
+    config["espeak"]["voice"] = espeak_voice
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), "utf-8")
+
+    argv = ["infer_torch", "--checkpoint", "unused.ckpt", "--config", str(config_path)]
+    argv += ["--output-dir", str(tmp_path / "out"), *extra_args]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"text": text}) + "\n"))
+    infer_torch.main()
+
+    expected_text = TashkeelDiacritizer()(text) if diacritized else text
+    assert phonemized == [(espeak_voice, expected_text)]

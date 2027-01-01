@@ -24,7 +24,7 @@ from .phonemize_espeak import (
     EspeakPhonemizer,
     split_raw_phonemes,
 )
-from .tashkeel import TashkeelDiacritizer
+from .tashkeel import DEFAULT_TASKEEN_THRESHOLD, TashkeelDiacritizer
 
 _ESPEAK_PHONEMIZER: Optional[EspeakPhonemizer] = None
 # One lock for every espeak-ng caller in the process (see phonemize_espeak).
@@ -202,7 +202,7 @@ class PiperVoice:
     # For Arabic text only
     use_tashkeel: bool = True
     tashkeel_diacritizier: Optional[TashkeelDiacritizer] = None
-    taskeen_threshold: Optional[float] = 0.8
+    taskeen_threshold: Optional[float] = DEFAULT_TASKEEN_THRESHOLD
 
     def __post_init__(self) -> None:
         self._run_options = _cuda_run_options(self.session)

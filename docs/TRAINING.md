@@ -127,6 +127,14 @@ python3 -m piper_tts.train fit \
 
 The tables live in `src/piper_tts/rules/` (see `piper_tts/phonemize_rules.py` for the format). Their output uses the default phoneme id map, so these voices can start from any IPA checkpoint. Tone is not written in these languages and is not transcribed. Spell out numbers in the training text first: digits are dropped, since they are tone symbols in the phoneme id map.
 
+### Arabic
+
+Arabic is usually written without diacritics, and espeak-ng only reads the short vowels that are marked. Piper adds the missing diacritics before phonemizing when a voice speaks, so with `--data.espeak_voice ar` the training text gets them as well. Transcripts that already have diacritics go through the same step, which keeps nearly all of them.
+
+To train on the text exactly as it is written, set `--data.use_tashkeel false`. The voice config doesn't record this, so set `voice.use_tashkeel = False` on the loaded `PiperVoice`, and pass `--no-tashkeel` to `piper_tts.train.infer_torch`.
+
+Phonemes that are already in `--data.cache_dir` are reused. To add diacritics to a dataset that was cached without them, delete the `*.phonemes.txt`, `*.phonemes.pt` and `phoneme_counts.json` files there; the cached audio can stay.
+
 ### Custom Phonemes
 
 If you want to skip phonemization with `espeak-ng`, set `--data.phoneme_type text` and use the CSV format:

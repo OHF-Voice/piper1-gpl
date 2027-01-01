@@ -2,14 +2,21 @@
 
 import json
 import logging
+import os
 import types
 
 import pytest
+
+from piper_tts import PiperVoice
+from piper_tts.phoneme_ids import phonemes_to_ids
+from piper_tts.phonemize_espeak import EspeakPhonemizer
 
 dataset_module = pytest.importorskip("piper_tts.train.vits.dataset")
 utils_module = pytest.importorskip("piper_tts.train.vits.utils")
 
 CACHE_SUFFIXES = ("phonemes.pt", "audio.pt", "spec.pt")
+
+_TEST_VOICE = os.path.join(os.path.dirname(__file__), "test_voice.onnx")
 
 
 def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None, **kwargs):
@@ -106,6 +113,65 @@ def test_setup_raises_when_no_utterance_is_usable(tmp_path):
 
     with pytest.raises(ValueError, match="No usable utterances"):
         data.setup("fit")
+
+
+def _trained_phoneme_ids(tmp_path, monkeypatch, text, **kwargs):
+    """Phoneme ids that prepare_data caches for an utterance with this text."""
+    data = _data_module(tmp_path, [("utt1", text)], **kwargs)
+    _write_cache(data, 1, text, ("audio.pt", "spec.pt"))
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    data.prepare_data()
+
+    cache_id = utils_module.get_cache_id(1, text)
+    phoneme_ids_path = data.cache_dir / f"{cache_id}.phonemes.pt"
+    return dataset_module.torch.load(phoneme_ids_path).tolist()
+
+
+def _flat_ids(phonemes):
+    return [p_id for sentence in phonemes for p_id in phonemes_to_ids(sentence)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ذهب الطالب إلى المدرسة.",
+        "ذَهَبَ الطالب إلى المَدْرَسَة.",  # some diacritics already there
+        "كتب الطالب برنامج Python في البيت.",
+    ],
+)
+def test_arabic_is_trained_on_the_phonemes_the_voice_speaks(
+    tmp_path, monkeypatch, text
+):
+    """PiperVoice adds diacritics to Arabic text, so training must as well."""
+    voice = PiperVoice.load(_TEST_VOICE)
+    voice.config.espeak_voice = "ar"
+
+    trained = _trained_phoneme_ids(tmp_path, monkeypatch, text, espeak_voice="ar")
+
+    assert trained == _flat_ids(voice.phonemize(text))
+
+
+def test_arabic_can_be_trained_on_the_text_as_written(tmp_path, monkeypatch):
+    text = "ذهب الطالب إلى المدرسة."
+
+    trained = _trained_phoneme_ids(
+        tmp_path, monkeypatch, text, espeak_voice="ar", use_tashkeel=False
+    )
+
+    assert trained == _flat_ids(EspeakPhonemizer().phonemize("ar", text))
+
+
+def test_only_arabic_is_diacritized(tmp_path, monkeypatch):
+    def unexpected():
+        raise AssertionError("TashkeelDiacritizer was created")
+
+    monkeypatch.setattr(dataset_module, "TashkeelDiacritizer", unexpected)
+    text = "این یک کتاب است."  # Persian, written in Arabic script
+
+    trained = _trained_phoneme_ids(tmp_path, monkeypatch, text, espeak_voice="fa")
+
+    assert trained == _flat_ids(EspeakPhonemizer().phonemize("fa", text))
 
 
 def _add_bom(csv_path):
