@@ -215,6 +215,7 @@ class PiperVoice:
         espeak_data_dir: Union[str, Path] = ESPEAK_DATA_DIR,
         download_dir: Optional[Union[str, Path]] = None,
         include_alignments: bool = False,
+        intra_op_num_threads: int = 0,
     ) -> "PiperVoice":
         """
         Load an ONNX model and config.
@@ -227,8 +228,13 @@ class PiperVoice:
         :param include_alignments: If True, patch the model in memory (requires the
             onnx package) so phoneme/audio alignments are available even if the model
             file has not been patched with piper_tts.patch_voice_with_alignment.
+        :param intra_op_num_threads: CPU threads per ONNX Runtime operator.
+            Zero leaves the choice to ONNX Runtime.
         :return: Voice object.
         """
+        if intra_op_num_threads < 0:
+            raise ValueError("intra_op_num_threads must be non-negative")
+
         if config_path is None:
             config_path = f"{model_path}.json"
             _LOGGER.debug("Guessing voice config path: %s", config_path)
@@ -277,11 +283,13 @@ class PiperVoice:
                 # Tensor not found or model already patched: use it as-is.
                 _LOGGER.debug("Not patching model for alignments: %s", error)
 
+        session_options = onnxruntime.SessionOptions()
+        session_options.intra_op_num_threads = intra_op_num_threads
         return PiperVoice(
             config=PiperConfig.from_dict(config_dict),
             session=onnxruntime.InferenceSession(
                 model_or_path,
-                sess_options=onnxruntime.SessionOptions(),
+                sess_options=session_options,
                 providers=providers,
             ),
             espeak_data_dir=Path(espeak_data_dir),

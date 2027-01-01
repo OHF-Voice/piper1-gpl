@@ -153,6 +153,39 @@ def test_version_not_installed(
     assert capsys.readouterr().out == "piper unknown\n"
 
 
+def test_intra_op_threads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Forward the thread count to the ONNX session and synthesize normally."""
+    load = piper_main.PiperVoice.load
+    counts = []
+
+    def load_voice(*args, **kwargs) -> piper_main.PiperVoice:
+        voice = load(*args, **kwargs)
+        counts.append(voice.session.get_session_options().intra_op_num_threads)
+        return voice
+
+    output = tmp_path / "out.wav"
+    argv = ["piper", "-m", str(_TESTS_DIR / "test_voice.onnx"), "-f", str(output)]
+    monkeypatch.setattr(piper_main.PiperVoice, "load", load_voice)
+    monkeypatch.setattr(sys, "argv", [*argv, "--intra-op-threads", "2", "--", "a"])
+    main()
+    assert counts == [2]
+    with wave.open(str(output), "rb") as wav:
+        assert wav.getnframes() > 0
+
+
+def test_negative_intra_op_threads(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report a usage error before loading a model."""
+    monkeypatch.setattr(
+        sys, "argv", ["piper", "-m", "none", "--intra-op-threads", "-1"]
+    )
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "--intra-op-threads" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("extra_models_dir", [None, "extra"])
 def test_extra_models_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra_models_dir: Optional[str]

@@ -33,6 +33,15 @@ def test_load_voice() -> None:
     assert voice.config.num_speakers == 1
     assert voice.config.phoneme_type == "espeak"
     assert voice.config.espeak_voice == "en-us"
+    assert voice.session.get_session_options().intra_op_num_threads == 0
+
+
+def test_load_voice_intra_op_threads() -> None:
+    """Set the number of threads on this session only."""
+    voice = PiperVoice.load(_TEST_VOICE, intra_op_num_threads=1)
+    assert voice.session.get_session_options().intra_op_num_threads == 1
+    with pytest.raises(ValueError, match="intra_op_num_threads"):
+        PiperVoice.load(_TEST_VOICE, intra_op_num_threads=-1)
 
 
 def test_load_voice_cuda_preloads_libraries(

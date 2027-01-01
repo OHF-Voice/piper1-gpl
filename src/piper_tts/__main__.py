@@ -90,6 +90,12 @@ def main() -> None:
     )
     #
     parser.add_argument("--cuda", action="store_true", help="Use GPU")
+    parser.add_argument(
+        "--intra-op-threads",
+        type=int,
+        default=0,
+        help="CPU threads per ONNX Runtime operator (0 lets the runtime choose)",
+    )
     #
     parser.add_argument(
         "--sentence-silence",
@@ -127,6 +133,8 @@ def main() -> None:
         "--debug", action="store_true", help="Print DEBUG messages to console"
     )
     args, unknown_args = parser.parse_known_args()
+    if args.intra_op_threads < 0:
+        parser.error("--intra-op-threads must be non-negative")
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)
 
     if not args.data_dir:
@@ -187,6 +195,7 @@ def main() -> None:
         config_path=args.config,
         use_cuda=args.cuda,
         download_dir=args.extra_models_dir,
+        intra_op_num_threads=args.intra_op_threads,
     )
     syn_config = SynthesisConfig(
         speaker_id=args.speaker,
