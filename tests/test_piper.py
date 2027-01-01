@@ -10,6 +10,7 @@ from typing import Optional
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import onnxruntime
 import pytest
 
 from piper_tts import AudioChunk, PiperVoice, SynthesisConfig
@@ -83,6 +84,80 @@ def test_load_voice_cpu_skips_cuda_preload() -> None:
         PiperVoice.load(_TEST_VOICE)
 
     preload_dlls.assert_not_called()
+
+
+_needs_device_choice = pytest.mark.skipif(
+    not hasattr(onnxruntime.SessionOptions, "has_providers"),
+    reason="onnxruntime < 1.23 can't choose a device in the session options",
+)
+
+
+@_needs_device_choice
+def test_load_voice_session_options_policy() -> None:
+    """Test that a device policy in the session options is used."""
+    calls: list[list[str]] = []
+
+    def choose_cpu(devices, _model_metadata, _runtime_metadata, _max_selections):
+        calls.append([device.ep_name for device in devices])
+        return [d for d in devices if d.ep_name == "CPUExecutionProvider"]
+
+    session_options = onnxruntime.SessionOptions()
+    session_options.set_provider_selection_policy_delegate(choose_cpu)
+    voice = PiperVoice.load(_TEST_VOICE, session_options=session_options)
+
+    assert len(calls) == 1
+    assert "CPUExecutionProvider" in calls[0]
+    assert list(voice.synthesize("Test."))
+
+
+@_needs_device_choice
+def test_load_voice_session_options_devices() -> None:
+    """Test that devices in the session options aren't overridden."""
+    session_options = onnxruntime.SessionOptions()
+    session_options.add_provider_for_devices(
+        [
+            device
+            for device in onnxruntime.get_ep_devices()
+            if device.ep_name == "CPUExecutionProvider"
+        ],
+        {},
+    )
+    with patch("piper_tts.voice.onnxruntime.InferenceSession") as inference_session:
+        PiperVoice.load(_TEST_VOICE, session_options=session_options)
+
+    assert inference_session.call_args.kwargs["sess_options"] is session_options
+    assert inference_session.call_args.kwargs["providers"] is None
+
+
+@_needs_device_choice
+def test_load_voice_session_options_conflict_with_cuda() -> None:
+    """Test that use_cuda and a device in the session options can't be combined."""
+    session_options = onnxruntime.SessionOptions()
+    session_options.set_provider_selection_policy(
+        onnxruntime.OrtExecutionProviderDevicePolicy.PREFER_CPU
+    )
+    with pytest.raises(ValueError, match="use_cuda"):
+        PiperVoice.load(_TEST_VOICE, use_cuda=True, session_options=session_options)
+
+
+@pytest.mark.parametrize(
+    ("use_cuda", "provider"),
+    [(False, "CPUExecutionProvider"), (True, "CUDAExecutionProvider")],
+)
+def test_load_voice_session_options_without_device(
+    use_cuda: bool, provider: str
+) -> None:
+    """Test that other session options don't change the provider."""
+    session_options = onnxruntime.SessionOptions()
+    session_options.intra_op_num_threads = 1
+    with patch("piper_tts.voice.onnxruntime.preload_dlls", create=True), patch(
+        "piper_tts.voice.onnxruntime.InferenceSession"
+    ) as inference_session:
+        PiperVoice.load(_TEST_VOICE, use_cuda=use_cuda, session_options=session_options)
+
+    assert inference_session.call_args.kwargs["sess_options"] is session_options
+    (chosen,) = inference_session.call_args.kwargs["providers"]
+    assert (chosen[0] if use_cuda else chosen) == provider
 
 
 class _ReportsCuda:
