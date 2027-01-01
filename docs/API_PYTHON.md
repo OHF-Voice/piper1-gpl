@@ -66,6 +66,22 @@ voice = PiperVoice.load(..., use_cuda=True)
 
 This requires the `onnxruntime-gpu` package to be installed.
 
+To run on another device, choose it in the ONNX Runtime session options (onnxruntime 1.23 or later). For example, to prefer an NPU:
+
+``` python
+import onnxruntime
+
+session_options = onnxruntime.SessionOptions()
+session_options.set_provider_selection_policy(
+    onnxruntime.OrtExecutionProviderDevicePolicy.PREFER_NPU
+)
+voice = PiperVoice.load(..., session_options=session_options)
+```
+
+ONNX Runtime can only use devices that it has an execution provider for. If your application installs one separately (for example from OpenVINO or Windows ML), register it with `onnxruntime.register_execution_provider_library` first. The policy is a preference, so the voice still runs on the CPU if there is no NPU. To pick an exact device, use `session_options.add_provider_for_devices` with devices from `onnxruntime.get_ep_devices()` instead.
+
+Use either `use_cuda=True` or session options that choose a device. `PiperVoice.load` raises a `ValueError` if you pass both.
+
 For streaming, use `PiperVoice.synthesize`. It yields one `AudioChunk` per sentence as soon as that sentence is ready:
 
 ``` python

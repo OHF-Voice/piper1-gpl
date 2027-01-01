@@ -215,6 +215,7 @@ class PiperVoice:
         espeak_data_dir: Union[str, Path] = ESPEAK_DATA_DIR,
         download_dir: Optional[Union[str, Path]] = None,
         include_alignments: bool = False,
+        session_options: Optional[onnxruntime.SessionOptions] = None,
     ) -> "PiperVoice":
         """
         Load an ONNX model and config.
@@ -227,8 +228,25 @@ class PiperVoice:
         :param include_alignments: If True, patch the model in memory (requires the
             onnx package) so phoneme/audio alignments are available even if the model
             file has not been patched with piper_tts.patch_voice_with_alignment.
+        :param session_options: Options for the ONNX session. If they choose the
+            device (add_provider_for_devices or set_provider_selection_policy), it is
+            used instead of the CPU, and use_cuda=True raises a ValueError.
         :return: Voice object.
         """
+        if session_options is None:
+            session_options = onnxruntime.SessionOptions()
+
+        # onnxruntime < 1.23 has no has_providers, and no way to choose in the options
+        options_choose_device = (
+            hasattr(session_options, "has_providers")
+            and session_options.has_providers()
+        )
+        if use_cuda and options_choose_device:
+            raise ValueError(
+                "use_cuda=True can't be used with session_options that already "
+                "choose a device"
+            )
+
         if config_path is None:
             config_path = f"{model_path}.json"
             _LOGGER.debug("Guessing voice config path: %s", config_path)
@@ -236,8 +254,12 @@ class PiperVoice:
         with open(config_path, "r", encoding="utf-8") as config_file:
             config_dict = json.load(config_file)
 
-        providers: list[Union[str, tuple[str, dict[str, Any]]]]
-        if use_cuda:
+        providers: Optional[list[Union[str, tuple[str, dict[str, Any]]]]]
+        if options_choose_device:
+            # A list here would override the choice in the options
+            providers = None
+            _LOGGER.debug("Using the device chosen in session_options")
+        elif use_cuda:
             _preload_cuda_libraries()
             providers = [
                 (
@@ -281,7 +303,7 @@ class PiperVoice:
             config=PiperConfig.from_dict(config_dict),
             session=onnxruntime.InferenceSession(
                 model_or_path,
-                sess_options=onnxruntime.SessionOptions(),
+                sess_options=session_options,
                 providers=providers,
             ),
             espeak_data_dir=Path(espeak_data_dir),
