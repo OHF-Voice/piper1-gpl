@@ -43,7 +43,7 @@ def make_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                 ],
             ),
             patch.object(http_server.PiperVoice, "load", return_value=voice),
-            patch.object(http_server.Flask, "run", autospec=True) as run,
+            patch.object(http_server, "serve") as run,
         ):
             http_server.main()
 

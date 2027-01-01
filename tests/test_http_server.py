@@ -33,7 +33,7 @@ def test_synthesize_returns_wav_content_type(
     monkeypatch.setattr(
         sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
     )
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     with run.call_args.args[0].test_client() as client:
@@ -66,7 +66,7 @@ def test_invalid_request_returns_bad_request(
     monkeypatch.setattr(
         sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
     )
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     with run.call_args.args[0].test_client() as client, patch.object(
@@ -83,7 +83,7 @@ def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         sys, "argv", ["piper_tts.http_server", "--model", str(_TEST_VOICE)]
     )
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     with run.call_args.args[0].test_client() as client:
@@ -113,7 +113,7 @@ def test_sentence_silence(
         ],
     )
     # Capture the app without starting a network listener.
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     app = run.call_args.args[0]
@@ -174,7 +174,7 @@ def test_sentence_silence_request(monkeypatch: pytest.MonkeyPatch) -> None:
         "argv",
         ["piper_tts.http_server", "-m", str(_TEST_VOICE), "--sentence-silence", "0.1"],
     )
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     with run.call_args.args[0].test_client() as client:
@@ -252,7 +252,7 @@ def test_voice_alignments(
             str(tmp_path),
         ],
     )
-    with patch.object(Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         main()
     client = run.call_args.args[0].test_client()
     data = {"text": "a"}
@@ -297,7 +297,7 @@ def test_extra_models_dir(
     monkeypatch.setattr(http_server.PiperVoice, "load", load_voice)
     monkeypatch.setattr(sys, "argv", argv)
     monkeypatch.chdir(tmp_path)
-    with patch.object(http_server.Flask, "run", autospec=True) as run:
+    with patch.object(http_server, "serve") as run:
         http_server.main()
 
     with run.call_args.args[0].test_client() as client:
@@ -306,3 +306,30 @@ def test_extra_models_dir(
 
     expected_dir = tmp_path / (extra_models_dir or "")
     assert [voice.download_dir for voice in voices] == [expected_dir, expected_dir]
+
+
+def test_main_serves_with_waitress(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve with Waitress, not Flask's development server."""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "piper_tts.http_server",
+            "--model",
+            str(_TEST_VOICE),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "5001",
+        ],
+    )
+    with patch.object(http_server, "serve") as serve, patch.object(
+        http_server.Flask, "run", autospec=True
+    ) as flask_run:
+        http_server.main()
+
+    flask_run.assert_not_called()
+    serve.assert_called_once()
+    assert serve.call_args.kwargs == {"host": "127.0.0.1", "port": 5001}
+    with serve.call_args.args[0].test_client() as client:
+        assert client.get("/health").status_code == 200

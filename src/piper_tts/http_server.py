@@ -1,4 +1,4 @@
-"""Flask web server with HTTP API for Piper."""
+"""HTTP API server for Piper (Flask app served by Waitress)."""
 
 import argparse
 import io
@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from urllib.request import urlopen
 
 from flask import Flask, Response, abort, render_template, request
+from waitress import serve
 
 from . import PiperVoice, SynthesisConfig
 from .download_voices import VOICES_JSON, download_voice
@@ -433,7 +434,9 @@ def main() -> None:
 
             return Response(wav_io.getvalue(), mimetype="audio/wav")
 
-    app.run(host=args.host, port=args.port)
+    # Waitress is a production WSGI server that also runs on Windows,
+    # unlike gunicorn; Flask's built-in server is for development only.
+    serve(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

@@ -90,7 +90,7 @@ def test_download_response_selects_the_downloaded_voice(
             ],
         ),
         patch.object(http_server.PiperVoice, "load", side_effect=load_voice),
-        patch.object(http_server.Flask, "run", autospec=True) as run,
+        patch.object(http_server, "serve") as run,
         patch.object(download_voices, "urlopen", side_effect=urlopen),
         patch.object(download_voices, "_VOICES_DICT", None),
     ):
