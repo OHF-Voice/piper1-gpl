@@ -14,6 +14,7 @@ import torch
 from ..config import PhonemeType, PiperConfig
 from ..phoneme_ids import phonemes_to_ids
 from ..phonemize_espeak import EspeakPhonemizer
+from ..tashkeel import DEFAULT_TASKEEN_THRESHOLD, TashkeelDiacritizer
 from .checkpoint import load_vits_model
 from .vits.utils import audio_float_to_int16
 
@@ -36,6 +37,12 @@ def main() -> None:
     parser.add_argument("--length-scale", type=float, default=1.0)
     parser.add_argument("--noise-w", type=float, default=0.8)
     #
+    parser.add_argument(
+        "--no-tashkeel",
+        action="store_true",
+        help="Don't add diacritics to Arabic text (for --data.use_tashkeel false)",
+    )
+    #
     args = parser.parse_args()
 
     args.output_dir = Path(args.output_dir)
@@ -54,6 +61,7 @@ def main() -> None:
     thai_phonemizer = None
     lithuanian_phonemizer = None
     rules_phonemizer = None
+    tashkeel_diacritizer = None
 
     model = load_vits_model(args.checkpoint)
 
@@ -128,6 +136,15 @@ def main() -> None:
 
             if espeak_phonemizer is None:
                 espeak_phonemizer = EspeakPhonemizer()
+
+            # Arabic diacritization, as in PiperVoice
+            if (config.espeak_voice == "ar") and (not args.no_tashkeel):
+                if tashkeel_diacritizer is None:
+                    tashkeel_diacritizer = TashkeelDiacritizer()
+
+                text = tashkeel_diacritizer(
+                    text, taskeen_threshold=DEFAULT_TASKEEN_THRESHOLD
+                )
 
             sentence_phonemes = espeak_phonemizer.phonemize(
                 config.espeak_voice, text, vowel_clusters=config.vowel_clusters

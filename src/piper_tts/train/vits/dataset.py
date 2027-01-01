@@ -25,6 +25,7 @@ from piper_tts.config import PhonemeType, PiperConfig
 from piper_tts.phoneme_ids import DEFAULT_PHONEME_ID_MAP
 from piper_tts.phoneme_ids import phonemes_to_ids as default_phonemes_to_ids
 from piper_tts.phonemize_espeak import EspeakPhonemizer
+from piper_tts.tashkeel import DEFAULT_TASKEEN_THRESHOLD, TashkeelDiacritizer
 
 from ..phoneme_counts import SIDECAR_NAME as PHONEME_COUNTS_SIDECAR_NAME
 from ..phoneme_counts import count_cached_phonemes
@@ -84,6 +85,9 @@ class VitsDataModule(L.LightningDataModule):
         # new run, especially on a corpus with a long duration tail.
         length_bucketing: bool = False,
         bucket_multiplier: int = 32,
+        # For Arabic text only: add diacritics before phonemizing, as
+        # PiperVoice does.
+        use_tashkeel: bool = True,
     ) -> None:
         super().__init__()
 
@@ -149,6 +153,8 @@ class VitsDataModule(L.LightningDataModule):
         self.vowel_clusters: Optional[Set[Tuple[str, ...]]] = None
         if vowel_clusters:
             self.vowel_clusters = {tuple(vc) for vc in json.loads(vowel_clusters)}
+
+        self.use_tashkeel = use_tashkeel
 
     def prepare_data(self):
         self._prepare_data()
@@ -305,7 +311,18 @@ class VitsDataModule(L.LightningDataModule):
             # espeak-ng
             phonemizer = EspeakPhonemizer()
 
+            # Arabic is usually written without short vowels. PiperVoice adds
+            # them before espeak-ng, so the voice must be trained on them too.
+            diacritizer: Optional[TashkeelDiacritizer] = None
+            if (self.espeak_voice == "ar") and self.use_tashkeel:
+                diacritizer = TashkeelDiacritizer()
+
             def phonemize(text: str) -> list[list[str]]:
+                if diacritizer is not None:
+                    text = diacritizer(
+                        text, taskeen_threshold=DEFAULT_TASKEEN_THRESHOLD
+                    )
+
                 return phonemizer.phonemize(
                     self.espeak_voice, text, vowel_clusters=self.vowel_clusters
                 )

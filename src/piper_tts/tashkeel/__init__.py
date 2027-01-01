@@ -23,6 +23,9 @@ ARABIC_DIACRITICS = set(map(chr, [1618, 1617, 1614, 1615, 1616, 1611, 1612, 1613
 NORMALIZED_DIAC_MAP = {"َّ": "َّ", "ًّ": "ًّ", "ُّ": "ُّ", "ٌّ": "ٌّ", "ِّ": "ِّ", "ٍّ": "ٍّ"}
 SUKOON = chr(0x652)
 
+# Shared by synthesis and training, which must diacritize text the same way.
+DEFAULT_TASKEEN_THRESHOLD = 0.8
+
 # Whitespace after a sentence-final mark (Arabic question mark and semicolon
 # included) is where a text over CHAR_LIMIT is cut first.
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?\u061f\u061b\u2026])(\s+)")
