@@ -41,8 +41,8 @@ def _data_module(tmp_path, rows, *, espeak_voice="en-us", phoneme_type=None, **k
     return data
 
 
-def _write_cache(data, row_number, text, suffixes=CACHE_SUFFIXES):
-    cache_id = utils_module.get_cache_id(row_number, text)
+def _write_cache(data, row_number, text, suffixes=CACHE_SUFFIXES, speaker_id=None):
+    cache_id = utils_module.get_cache_id(row_number, text, speaker_id=speaker_id)
     for suffix in suffixes:
         (data.cache_dir / f"{cache_id}.{suffix}").write_bytes(b"")
 
@@ -144,3 +144,27 @@ def test_prepare_data_keeps_the_first_utterance_of_a_csv_with_a_bom(
     cache_id = utils_module.get_cache_id(1, "hello")
     assert (data.cache_dir / f"{cache_id}.phonemes.pt").exists()
     assert "Missing audio file" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("rows", "speaker_ids"),
+    [
+        ([("utt1", "hello"), ("utt2", "world")], [None, None]),
+        ([("utt1", "alice|hello"), ("utt2", "bob|world")], [0, 1]),
+    ],
+)
+def test_blank_lines_in_the_csv_are_skipped(tmp_path, monkeypatch, rows, speaker_ids):
+    num_speakers = len(set(speaker_ids))
+    data = _data_module(tmp_path, rows, phoneme_type="text", num_speakers=num_speakers)
+    # Like csv.writer on Windows when the file was opened without newline=""
+    csv_text = data.csv_path.read_text(encoding="utf-8")
+    data.csv_path.write_text(csv_text.replace("\n", "\n\n"), encoding="utf-8")
+    # Audio is already cached; only the phoneme cache needs building.
+    _write_cache(data, 1, "hello", ("audio.pt", "spec.pt"), speaker_ids[0])
+    _write_cache(data, 3, "world", ("audio.pt", "spec.pt"), speaker_ids[1])
+    monkeypatch.setattr(dataset_module, "SileroVoiceActivityDetector", lambda: None)
+
+    data.prepare_data()
+    data.setup("fit")
+
+    assert _dataset_size(data) == 2
