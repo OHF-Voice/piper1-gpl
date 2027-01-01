@@ -115,6 +115,7 @@ setup(
         ],
         "http": [
             "flask>=3,<4",
+            "waitress>=3,<4",
         ],
         "alignment": [
             "onnx>=1,<2",
