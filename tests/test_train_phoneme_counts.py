@@ -56,6 +56,9 @@ def _write_cache(tmp_path, rows, speaker_id_map=None):
     csv_path.write_text("".join("|".join(row) + "\n" for row in rows), encoding="utf-8")
 
     for row_number, row in enumerate(rows, start=1):
+        if not row:
+            continue
+
         speaker_id = speaker_id_map[row[1]] if speaker_id_map else None
         cache_id = get_cache_id(row_number, row[-1], speaker_id=speaker_id)
         torch.save(
@@ -87,6 +90,21 @@ def test_finds_cached_files_by_csv_row(tmp_path) -> None:
         "b": 1,
         "c": 2,
     }
+
+
+def test_blank_lines_in_the_csv_are_skipped(tmp_path) -> None:
+    csv_path, cache_dir = _write_cache(
+        tmp_path, [(), ("u1", "ab"), (), ("u2", "cc"), ()]
+    )
+    # A BOM would otherwise be read as the text of the first line
+    csv_path.write_bytes(b"\xef\xbb\xbf" + csv_path.read_bytes())
+
+    paths, num_missing = phoneme_counts.cached_phoneme_ids_paths(
+        csv_path, cache_dir, {}
+    )
+
+    assert len(paths) == 2
+    assert num_missing == 0
 
 
 def test_sidecar_is_reused_until_the_id_map_changes(tmp_path) -> None:

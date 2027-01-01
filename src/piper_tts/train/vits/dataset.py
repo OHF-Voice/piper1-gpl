@@ -210,6 +210,10 @@ class VitsDataModule(L.LightningDataModule):
             with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
                 reader = csv.reader(csv_file, delimiter="|")
                 for row in reader:
+                    if not row:
+                        # Blank line
+                        continue
+
                     assert (
                         len(row) >= 3
                     ), "Expected CSV columns for multi-speaker metadata: wav|speaker|text"
@@ -318,6 +322,10 @@ class VitsDataModule(L.LightningDataModule):
         with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
             reader = csv.reader(csv_file, delimiter="|")
             for row_number, row in enumerate(reader, start=1):
+                if not row:
+                    # Blank line
+                    continue
+
                 utt_id = row[0]
                 speaker_id: Optional[int] = None
                 if self.is_multispeaker:
@@ -501,6 +509,10 @@ class VitsDataModule(L.LightningDataModule):
         with open(self.csv_path, "r", encoding="utf-8-sig") as csv_file:
             reader = csv.reader(csv_file, delimiter="|")
             for row_number, row in enumerate(reader, start=1):
+                if not row:
+                    # Blank line
+                    continue
+
                 utt_id = row[0]
                 speaker_id: Optional[int] = None
                 if self.is_multispeaker:

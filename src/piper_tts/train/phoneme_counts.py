@@ -176,9 +176,13 @@ def cached_phoneme_ids_paths(
     """
     paths: list[Path] = []
     num_missing = 0
-    with open(csv_path, "r", encoding="utf-8") as csv_file:
+    with open(csv_path, "r", encoding="utf-8-sig") as csv_file:
         reader = csv.reader(csv_file, delimiter="|")
         for row_number, row in enumerate(reader, start=1):
+            if not row:
+                # Blank line
+                continue
+
             speaker_id: Optional[int] = None
             if speaker_id_map:
                 speaker_id = speaker_id_map[row[1]]
