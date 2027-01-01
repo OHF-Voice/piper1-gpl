@@ -25,6 +25,8 @@ with wave.open("test.wav", "wb") as wav_file:
     voice.synthesize_wav("Welcome to the world of speech synthesis!", wav_file)
 ```
 
+When sharing a CPU with other tasks, pass `intra_op_num_threads=1` to `PiperVoice.load` to run each ONNX Runtime operator on the calling thread alone. The default (`0`) lets ONNX Runtime choose.
+
 Adjust synthesis:
 
 ``` python

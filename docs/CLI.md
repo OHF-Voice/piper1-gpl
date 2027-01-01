@@ -48,6 +48,7 @@ Running Piper this way is slow since it needs to load the model each time. Run t
 Some other useful command-line options:
 
 * `--cuda` - enable GPU acceleration (requires `onnxruntime-gpu` package)
+* `--intra-op-threads` - set the number of CPU threads per ONNX Runtime operator, including the calling thread. Use `1` to run operators on the calling thread alone. The default (`0`) lets ONNX Runtime choose.
 * `--input-file` - read input text from one or more files
 * `--sentence-silence` - add seconds of silence to all but the last sentence
 * `--volume` - adjust volume multiplier (default: 1.0)
