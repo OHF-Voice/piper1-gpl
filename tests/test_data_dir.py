@@ -99,7 +99,7 @@ def test_http_data_dir_replaces_cwd(
     )
 
     with (
-        patch.object(http_server.Flask, "run", autospec=True) as run,
+        patch.object(http_server, "serve") as run,
         patch.object(http_server, "download_voice", return_value="new_voice") as dl,
     ):
         http_server.main()
