@@ -1,10 +1,10 @@
 """Rule-table phonemization for languages that espeak-ng cannot phonemize.
 
 Many languages without a usable espeak-ng voice have a shallow Latin
-orthography: one letter or digraph, one sound. isiXhosa (xh) and Sesotho (st)
-have no espeak-ng voice at all, and Setswana's (tn) is broken: it emits ``K``,
-which is not a phoneme, for ``tlh`` and turns a word-final ``e`` into ``l``
-(``gore`` -> ``ɡˈorl``). For such languages a small grapheme table is enough,
+orthography: one letter or digraph, one sound. isiXhosa (xh), Sesotho (st)
+and Galician (gl) have no espeak-ng voice at all, and Setswana's (tn) is
+broken: it emits ``K``, which is not a phoneme, for ``tlh`` and turns a
+word-final ``e`` into ``l`` (``gore`` -> ``ɡˈorl``). For such languages a small grapheme table is enough,
 so this module is one generic engine plus one JSON table per language, under
 ``rules/`` in the package. A voice selects it with ``"phoneme_type": "rules"``,
 and its ``espeak.voice`` names the table (``"xh"`` loads ``rules/xh.json``).
@@ -37,7 +37,27 @@ A table has:
 ``lexicon`` (optional)
     a ``word<TAB>IPA`` file next to the table. Listed words bypass the rules,
     for languages whose spelling under-determines the sound (Javanese ``e`` is
-    /ə/ or /e/). A voice may pass its own with ``lexicon_path``.
+    /ə/ or /e/). A voice may pass its own with ``lexicon_path``. Lexicon IPA
+    is used as written, stress marks included.
+``stress`` (optional)
+    lexical stress predicted from the spelling, as in Galician or Spanish::
+
+        {"vowels": "aeiouɛɔ", "accents": ["\u0301"],
+         "rules": [{"word": "[aeiou]n?s?$", "syllable": -2}],
+         "default": -1, "unstressed": ["o", "de", "que"]}
+
+    A syllable is a matched grapheme whose IPA has one of ``vowels`` (IPA, so a
+    glide the rules wrote as ``j`` or ``w`` is not one). A syllable carrying
+    one of ``accents`` (in its grapheme, or right after it) is stressed;
+    otherwise the first rule whose ``word`` regular expression matches the
+    word (searched, lowercase, NFD) gives the ``syllable``, and ``default``
+    applies if none does. Syllables count from 1 at the start of the word, or
+    from -1 at its end, and a count past the word's edge takes the syllable at
+    that edge. ``ˈ`` (or ``mark``) goes just before the stressed vowel, as
+    espeak-ng writes it (``kˈasa``), so the output looks like what IPA base
+    models were trained on. Words listed in ``unstressed`` (function words)
+    and words with no syllable get no mark. Tables without ``stress`` place
+    none.
 
 Output stays inside :data:`piper_tts.phoneme_ids.DEFAULT_PHONEME_ID_MAP`, so these
 voices can warmstart from any IPA base model with no id map change. Tie bars
@@ -107,6 +127,59 @@ class _ContextRule:
         if (self.right is not None) and (not self.right.match(word[end:])):
             return False
         return True
+
+
+@dataclass
+class _StressRule:
+    word: "re.Pattern[str]"
+    syllable: int
+
+
+@dataclass
+class _Stress:
+    """A table's ``stress`` section (see module docstring)."""
+
+    vowels: frozenset
+    accents: frozenset
+    rules: List[_StressRule]
+    default: int
+    unstressed: frozenset
+    mark: str
+
+    @staticmethod
+    def from_dict(stress: Mapping) -> "_Stress":
+        rules = [
+            _StressRule(
+                word=re.compile(_nfd(rule["word"])),
+                syllable=_check_syllable(rule["syllable"]),
+            )
+            for rule in stress.get("rules", [])
+        ]
+        return _Stress(
+            vowels=frozenset(_clean_ipa(stress["vowels"])),
+            accents=frozenset(_nfd("".join(stress.get("accents", [])))),
+            rules=rules,
+            default=_check_syllable(stress.get("default", -1)),
+            unstressed=frozenset(
+                unicodedata.normalize("NFC", word.lower())
+                for word in stress.get("unstressed", [])
+            ),
+            mark=stress.get("mark", "ˈ"),
+        )
+
+    def syllable(self, word: str) -> int:
+        for rule in self.rules:
+            if rule.word.search(word):
+                return rule.syllable
+        return self.default
+
+
+def _check_syllable(syllable: int) -> int:
+    if (not isinstance(syllable, int)) or (syllable == 0):
+        raise ValueError(
+            f"Stress syllable must be a non-zero integer (1 first, -1 last): {syllable!r}"
+        )
+    return syllable
 
 
 def _nfd(text: str) -> str:
@@ -195,6 +268,10 @@ class RuleTable:
             _nfd(vowel.lower()) for vowel in tones.get("vowels", [])
         )
 
+        self.stress: Optional[_Stress] = None
+        if table.get("stress"):
+            self.stress = _Stress.from_dict(table["stress"])
+
         self.lexicon: Lexicon = {}
         if lexicon_path is None and table.get("lexicon") and base_dir is not None:
             lexicon_path = base_dir / table["lexicon"]
@@ -217,6 +294,8 @@ class RuleTable:
         outputs.extend(self.tone_marks.values())
         if self.default_tone:
             outputs.append(self.default_tone)
+        if self.stress is not None:
+            outputs.append(self.stress.mark)
         return sorted({symbol for ipa in outputs for symbol in ipa})
 
 
@@ -231,8 +310,8 @@ class RulesPhonemizer:
     ) -> None:
         """
         :param language: Language code naming a shipped table ("xh", "st",
-            "tn"; a region suffix such as "xh_ZA" is ignored) or a path to a
-            table of your own.
+            "tn", "gl"; a region suffix such as "xh_ZA" is ignored) or a path
+            to a table of your own.
         :param lexicon_path: Optional word<TAB>IPA file overriding the table's
             own lexicon.
         :param expand_text: Optional text normalizer run before
@@ -259,7 +338,10 @@ class RulesPhonemizer:
             return lexicon_ipa
 
         letters, tones = self._split_tones(_nfd(word))
-        return self._match(letters, tones)
+        stress = self.table.stress
+        if (stress is not None) and (word in stress.unstressed):
+            stress = None
+        return self._match(letters, tones, stress)
 
     def _split_tones(self, word: str) -> Tuple[str, Dict[int, str]]:
         """Take the table's tone marks off the word.
@@ -284,9 +366,13 @@ class RulesPhonemizer:
                 tones[base] = tone
         return "".join(letters), tones
 
-    def _match(self, word: str, tones: Mapping[int, str]) -> str:
+    def _match(
+        self, word: str, tones: Mapping[int, str], stress: Optional[_Stress] = None
+    ) -> str:
         table = self.table
         pieces: List[str] = []
+        syllables: List[int] = []  # indexes into pieces
+        accented: Optional[int] = None  # index into syllables
         i = 0
         while i < len(word):
             for length in range(min(table.max_grapheme_length, len(word) - i), 0, -1):
@@ -307,9 +393,22 @@ class RulesPhonemizer:
                         table.language,
                         word,
                     )
+                elif (
+                    (stress is not None)
+                    and (accented is None)
+                    and (char in stress.accents)
+                    and syllables
+                    and (syllables[-1] == len(pieces) - 1)
+                ):
+                    # A stress accent on a vowel the table lists without it
+                    accented = len(syllables) - 1
                 i += 1
                 continue
 
+            if (stress is not None) and any(c in stress.vowels for c in ipa):
+                if (accented is None) and any(c in stress.accents for c in grapheme):
+                    accented = len(syllables)
+                syllables.append(len(pieces))
             pieces.append(ipa)
             span = range(i, i + length)
             tone = next((tones[j] for j in span if j in tones), None)
@@ -318,6 +417,16 @@ class RulesPhonemizer:
             if tone is not None:
                 pieces.append(tone)
             i += length
+
+        if (stress is not None) and syllables:
+            if accented is None:
+                syllable = stress.syllable(word)
+                index = syllable - 1 if syllable > 0 else len(syllables) + syllable
+                accented = min(max(index, 0), len(syllables) - 1)
+            stressed = syllables[accented]
+            ipa = pieces[stressed]
+            vowel = next(j for j, c in enumerate(ipa) if c in stress.vowels)
+            pieces[stressed] = ipa[:vowel] + stress.mark + ipa[vowel:]
 
         return "".join(pieces)
 
