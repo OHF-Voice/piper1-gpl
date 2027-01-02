@@ -33,28 +33,8 @@ else()
     set(UCD_STATIC_LIB ${UCD_TOOLS_DIR}/${UCD_CONFIG_SUBDIR}libucd.a)
 endif()
 
-# espeak-ng's compat shims (unistd.h, endian.h, getopt.h) test
-# `#if __has_include_next(...)`, which MSVC 14.52 (Visual Studio 2026) rejects
-# with C7780 because MSVC has no __has_include_next. Backport of espeak-ng
-# 021e465, which defines it as 0 when the compiler lacks it. Drop this once the
-# pinned commit includes that fix.
 set(ESPEAKNG_PATCH_SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/espeak_ng_patch.cmake)
 file(WRITE ${ESPEAKNG_PATCH_SCRIPT} [=[
-foreach(header unistd endian getopt)
-    set(path "${ESPEAKNG_SOURCE_DIR}/src/include/compat/${header}.h")
-    file(READ "${path}" content)
-    string(FIND "${content}" "#ifndef __has_include_next" guarded)
-    if(guarded EQUAL -1)
-        set(anchor "#if __has_include_next(<${header}.h>)")
-        string(FIND "${content}" "${anchor}" anchor_pos)
-        if(anchor_pos EQUAL -1)
-            message(FATAL_ERROR "${path}: '${anchor}' not found")
-        endif()
-        string(REPLACE "${anchor}" "#ifndef __has_include_next // MSVC has no __has_include_next\n#define __has_include_next(header) 0\n#endif\n\n${anchor}" content "${content}")
-        file(WRITE "${path}" "${content}")
-    endif()
-endforeach()
-
 # espeak-ng's Kyrgyz phoneme table gives five consonants an `ipa` line that
 # repeats the ASCII mnemonic (tS dZ S N X), so they come out as literal letters
 # instead of IPA. Uzbek imports ky/tS for "ch", so uz emitted `tS`; Piper's
@@ -212,11 +192,12 @@ endif()
 
 ExternalProject_Add(espeak_ng_external
     GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
-    GIT_TAG 724808c5a83f9ef95fdd0db886ba7ba537ff224a  # 2026-Apr-06
+    GIT_TAG dd0b123d39750baf8935893ee0b63220ddaa4abb  # 2026-Dec-27
     PREFIX ${ESPEAKNG_BUILD_DIR}
     PATCH_COMMAND ${CMAKE_COMMAND} -DESPEAKNG_SOURCE_DIR=<SOURCE_DIR> -P ${ESPEAKNG_PATCH_SCRIPT}
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${ESPEAKNG_INSTALL_DIR}
+        -DCMAKE_INSTALL_LIBDIR=lib
         -DBUILD_SHARED_LIBS:BOOL=OFF
         -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
         -DUSE_ASYNC:BOOL=OFF
@@ -227,13 +208,13 @@ ExternalProject_Add(espeak_ng_external
         -DUSE_SPEECHPLAYER:BOOL=OFF
         -DEXTRA_cmn:BOOL=ON
         -DEXTRA_ru:BOOL=ON
-        # N_PATH_HOME sizes espeak-ng's data directory buffer. It defaults to
-        # PATH_MAX on Linux but only 160 bytes elsewhere, and a longer path is
-        # silently truncated and replaced by the build-time PATH_ESPEAK_DATA.
+        # N_PATH_BUF sizes espeak-ng's path buffers (including path_home). It
+        # defaults to _MAX_PATH (260 bytes) on Windows and PATH_MAX on POSIX;
+        # a longer path is truncated and replaced by the build-time default.
         #
         # Need to explicitly add ucd include directory for CI
-        "-DCMAKE_C_FLAGS=-D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
-        "-DCMAKE_CXX_FLAGS=-D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
+        "-DCMAKE_C_FLAGS=${CMAKE_C_FLAGS} -D_FILE_OFFSET_BITS=64 -DN_PATH_BUF=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
+        "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS} -D_FILE_OFFSET_BITS=64 -DN_PATH_BUF=4096 -I${ESPEAKNG_BUILD_DIR}/src/espeak_ng_external/src/ucd-tools/src/include"
     BUILD_BYPRODUCTS
         ${ESPEAKNG_STATIC_LIB}
         ${UCD_STATIC_LIB}

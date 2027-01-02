@@ -249,6 +249,41 @@ TEST_F(PiperTest, EmptyText) {
   piper_free(synth);
 }
 
+TEST_F(PiperTest, EspeakRepeatedShortTextInputs) {
+  piper_synthesizer *synth =
+      piper_create(assets->modelPath().string().c_str(),
+                   assets->configPath().string().c_str(),
+                   PiperTestAssets::espeakDataPath().string().c_str());
+  ASSERT_NE(synth, nullptr);
+
+  auto repeat = [](const std::string &unit, std::size_t count) -> std::string {
+    std::string out;
+    out.reserve(unit.size() * count);
+    for (std::size_t i = 0; i < count; ++i) {
+      out += unit;
+    }
+    return out;
+  };
+
+  // Inputs that triggered stack-buffer-overflows in older espeak-ng builds
+  // (LookupDictList, CheckDottedAbbrev, LookupDict2, and
+  // TranslateClauseWithTerminator).
+  const std::vector<std::string> inputs = {
+      repeat("é.", 60),
+      repeat("a.", 100),
+      repeat("a1", 380),
+      repeat("$1@a.9é.", 300),
+  };
+
+  for (const auto &text : inputs) {
+    int result = piper_synthesize_start(synth, text.c_str(), nullptr);
+    ASSERT_EQ(result, PIPER_OK);
+    EXPECT_FALSE(synth->phoneme_id_queue.empty());
+  }
+
+  piper_free(synth);
+}
+
 TEST_F(PiperTest, CreateWithOptionsBasic) {
   std::string model_path = assets->modelPath().string();
   std::string config_path = assets->configPath().string();

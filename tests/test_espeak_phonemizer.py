@@ -265,3 +265,18 @@ def test_bengali_nukta_letters_patched() -> None:
     assert "".join(with_) == "dˈie"
     (is_,) = phonemizer.phonemize("bn", pairs[2][1])
     assert "".join(is_) == "hˈɔj"
+
+
+def test_repeated_short_text_inputs() -> None:
+    """Short repeated inputs that overflowed buffers in older espeak-ng (#488)."""
+    phonemizer = EspeakPhonemizer()
+    inputs = [
+        "é." * 60,
+        "a." * 100,
+        "a1" * 380,
+        "$1@a.9é." * 300,
+    ]
+    for voice in ("en-us", "fr", "de"):
+        for text in inputs:
+            sentences = phonemizer.phonemize(voice, text)
+            assert sentences and any(sentences)
