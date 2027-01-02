@@ -83,4 +83,3 @@ class AudioPlayer:
     def is_available() -> bool:
         """Returns true if ffplay is available."""
         return bool(shutil.which("ffplay"))
-    
