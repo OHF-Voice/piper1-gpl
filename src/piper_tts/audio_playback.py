@@ -25,6 +25,8 @@ class AudioPlayer:
         self._proc = subprocess.Popen(
             [
                 "ffplay",
+                "-loglevel",
+                "error",
                 "-nodisp",
                 "-autoexit",
                 "-f",
@@ -38,7 +40,7 @@ class AudioPlayer:
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=None,  # Inherit stderr so playback errors are visible.
         )
         return self
 
@@ -59,11 +61,14 @@ class AudioPlayer:
                 audio_duration + _PROCESS_WAIT_MARGIN_SECONDS,
             )
             try:
-                self._proc.wait(timeout=wait_timeout)
+                returncode = self._proc.wait(timeout=wait_timeout)
             except subprocess.TimeoutExpired:
                 self._proc.kill()
                 self._proc.wait(timeout=_PROCESS_KILL_WAIT_SECONDS)
                 raise
+
+            if returncode != 0 and exc_type is None:
+                raise subprocess.CalledProcessError(returncode, self._proc.args)
 
     def play(self, audio_bytes: bytes) -> None:
         """Plays raw audio using ffplay."""
